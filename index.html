@@ -179,7 +179,7 @@ function stats(u){const c=u.c,ro=roleOf(c),m=RM[u.r]*(1+.05*(u.lv-1))*LM[u.lim|0
 let hp=260+rnd(c+1)*140,atk=28+rnd(c+2)*18,df=10+rnd(c+3)*8,sp=8+rnd(c+4)*6;
 if(ro==0)atk*=1.5;if(ro==1){hp*=1.6;df*=1.4;atk*=.7}if(ro==2)atk*=.8;if(ro==3)atk*=1.3;if(ro==4){sp*=1.15}
 const q=trainingBonuses(u);return{hp:hp*m*q.hp,atk:atk*m*q.atk,def:df*m*q.df,spd:sp*(1+.01*(u.r))*q.sp}}
-const power=u=>{const s=stats(u);return Math.round(s.hp/5+s.atk*3+s.def*2+s.spd*2)};
+const power=u=>{if(u.gear)return D.rating(u).total;const s=stats(u);return Math.round(s.hp/5+s.atk*3+s.def*2+s.spd*2)};
 // ---- state
 let S=null,cur=0;const NS=10,DEF=()=>({gems:1500,units:[],party:[],dex:{},pity:0,prog:0,login:'',uid:1,mute:0,ts:0,bk:0,ore:0,sk:{},tw:0,twm:{},wardrobeVersion:2});
 const ST=(()=>{try{localStorage.setItem('_t','1');localStorage.removeItem('_t');return localStorage}catch(e){const m={};return{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
@@ -192,7 +192,7 @@ if(e){if(e.lim<5){e.lim++;return{dup:1,u:e}}const g=[5,15,50,150,250][o.r]*(o.sh
 // ---- gacha
 const BN=[{n:'通常ガチャ',rate:[50,28,15,6,1],pity:100,c:100},{n:'ピックアップガチャ',rate:[48,27,15,7,3],pity:80,c:150}];
 const gt=()=>S.gt==1?1:0;
-const VER='2.03';
+const VER='2.04';
 function feat(){const w=Math.floor(Date.now()/604800000),p=(o,k)=>Math.floor(rnd(w*31+o+k*7)*100);let a=[p(1,0),p(1,1)];if(a[1]==a[0])a[1]=(a[1]+1)%100;let b=[p(5,0),p(5,1)];b=b.filter(x=>!a.includes(x));if(b.length<2)b=[(a[0]+17)%100,(a[1]+31)%100];return{f5:a,f4:b,left:7-Math.floor((Date.now()%604800000)/86400000)}}
 function rollR(min,b){const R=BN[b|0].rate,t=R.slice(min||0).reduce((a,x)=>a+x,0);let x=Math.random()*t,a=0;for(let i=min||0;i<5;i++){a+=R[i];if(x<a)return i}return 4}
 function rollSet(n,st,b){b=b|0;const pk=b==1?'pity2':'pity',F=feat(),out=[];let has=0;for(let i=0;i<n;i++){let r;if((st[pk]|0)>=BN[b].pity-1)r=4;else r=(n==10&&i==9&&!has)?rollR(2,b):rollR(0,b);if(r>=2)has=1;st[pk]=r==4?0:(st[pk]|0)+1;let c=Math.floor(Math.random()*100);
@@ -228,7 +228,7 @@ document.addEventListener('visibilitychange',()=>{if(AC){document.hidden?AC.susp
 // ---- UI
 let tab='home',sel=null,flt={e:'',r:'',s:0,o:'p',q:'',ro:'',fv:0},dexS=0,B=null,last=0;
 const TABS=[['home','ホーム'],['adv','冒険'],['gacha','ガチャ'],['party','編成'],['dex','図鑑'],['mis','任務']];
-const cardH=(u,x)=>`<div class="cell ${u.sh?'sh':''} ${x||''}" style="border-color:${RC[u.r]}" data-a="unit" data-i="${u.uid}"><img src="${iconE(u)}"><div>${CH[u.c].n}${u.fav?'♥':''}${u.uid==ldUid()?'<span style="position:absolute;top:2px;left:2px;background:#c9a227;color:#fff;border-radius:4px;padding:0 4px;font-size:9px;z-index:2;white-space:nowrap">リーダー</span>':''}</div><div style="color:${RC[u.r]}">${RN[u.r]}${u.sh?'✦':''} Lv${u.lv}${u.lim?' +'+u.lim:''}</div><div>${ROLES[roleOf(u.c)]}・${EL[CH[u.c].e]}</div><div style="font-size:10px;color:#9ab">${u.lv>=LCAP[u.r]?'EXP MAX':'次のLvまで あと'+Math.max(0,u.lv*150-(u.xp||0))}</div></div>`;
+const cardH=(u,x)=>`<div class="cell ${u.sh?'sh':''} ${x||''}" style="border-color:${RC[u.r]}" data-a="unit" data-i="${u.uid}"><img src="${iconE(u)}"><div>${CH[u.c].n}${u.fav?'♥':''}${u.uid==ldUid()?'<span style="position:absolute;top:2px;left:2px;background:#c9a227;color:#fff;border-radius:4px;padding:0 4px;font-size:9px;z-index:2;white-space:nowrap">リーダー</span>':''}</div><div style="color:${RC[u.r]}">${RN[u.r]}${u.sh?'✦':''} Lv${u.lv}${u.lim?' +'+u.lim:''}</div><div>${ROLES[roleOf(u.c)]}・${EL[CH[u.c].e]}</div><div><b>戦力 ${power(u)}</b></div><div style="font-size:10px;color:#9ab">${u.lv>=LCAP[u.r]?'EXP MAX':'次のLvまで あと'+Math.max(0,u.lv*150-(u.xp||0))}</div></div>`;
 function render(){$('#gm').textContent='GEM '+S.gems;$('#mu').textContent=S.mute?'♪×':'♪';
 $('#tabs').innerHTML=TABS.map(t=>`<button class="${tab==t[0]?'on':tutTab()==t[0]?'hl':''}" data-a="tab" data-i="${t[0]}">${t[1]}${t[0]=='mis'&&misN()?'●':''}</button>`).join('');
 const m=$('#main');m.innerHTML=({home:vHome,adv:vAdv,gacha:vGacha,party:vParty,dex:vDex,mis:vMis})[tab]();if(tab=='adv'&&B)initCv();tutR();bgm()}
@@ -248,9 +248,11 @@ return`<div class="card">${['通常','ピックアップ'].map((n,i)=>`<button c
 function vAdv(){if(B)return D.view();
 return dgCard()+twCard()+lcCard()+fmCard()+chListH(CHN.map((n,i)=>`<div class="card"><b>第${i+1}章 ${n}</b> ${i<S.prog?'✔':i>S.prog?'<svg width="13" height="13" viewBox="0 0 24 24" style="vertical-align:-2px"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="#c9a227" stroke-width="3"/><rect x="5" y="10" width="14" height="10" fill="#c9a227"/><circle cx="12" cy="15" r="2" fill="#7a5c10"/></svg>':''}<br><small>推奨戦力 ${REC[i]}</small> <button class="btn" data-a="go" data-i="${i}" ${i>S.prog?'disabled':''}>出撃</button><button class="btn g" data-a="farm" data-i="${i}" ${i<S.prog?'':'disabled'}>周回</button></div>`))}
 const pw=a=>a.filter(Boolean).reduce((s,u)=>s+power(u),0),U=id=>S.units.find(u=>u.uid==id);
-function vParty(){const L=S.units.filter(u=>(!flt.e||CH[u.c].e==flt.e)&&(flt.r===''||u.r==flt.r)&&(!flt.s||u.sh)&&(!flt.fv||u.fav)&&(flt.ro===''||roleOf(u.c)==+flt.ro)&&(!flt.q||CH[u.c].n.includes(flt.q))).sort((a,b)=>flt.o=='r'?b.r-a.r||power(b)-power(a):flt.o=='l'?b.lv-a.lv:power(b)-power(a));
+function vParty(){
+const scores=new Map(),score=u=>{if(!scores.has(u))scores.set(u,power(u));return scores.get(u)};
+const L=S.units.filter(u=>(!flt.e||CH[u.c].e==flt.e)&&(flt.r===''||u.r==flt.r)&&(!flt.s||u.sh)&&(!flt.fv||u.fav)&&(flt.ro===''||roleOf(u.c)==+flt.ro)&&(!flt.q||CH[u.c].n.includes(flt.q))).sort((a,b)=>flt.o=='r'?b.r-a.r||score(b)-score(a):flt.o=='l'?b.lv-a.lv:score(b)-score(a));
 const P=[0,1,2,3,4].map(i=>U(S.party[i]));
-const sc=i=>{const u=P[i];return u?`<div class="cell ${sel==i?'sel':''}" data-a="slot" data-i="${i}" style="border-color:${RC[u.r]}"><img src="${iconE(u)}"><div>${CH[u.c].n}${u.uid==ldUid()?'<span style="position:absolute;top:2px;left:2px;background:#c9a227;color:#fff;border-radius:4px;padding:0 4px;font-size:10px;z-index:2;white-space:nowrap">リーダー</span>':''}</div><div style="color:${RC[u.r]}">${RN[u.r]} Lv${u.lv}${u.lim?' +'+u.lim:''}</div><div>${ROLES[roleOf(u.c)]}・${EL[CH[u.c].e]}</div></div>`:`<div class="cell ${sel==i?'sel':''}" data-a="slot" data-i="${i}" style="height:90px;border-style:dashed">空き</div>`};
+const sc=i=>{const u=P[i];return u?`<div class="cell ${sel==i?'sel':''}" data-a="slot" data-i="${i}" style="border-color:${RC[u.r]}"><img src="${iconE(u)}"><div>${CH[u.c].n}${u.uid==ldUid()?'<span style="position:absolute;top:2px;left:2px;background:#c9a227;color:#fff;border-radius:4px;padding:0 4px;font-size:10px;z-index:2;white-space:nowrap">リーダー</span>':''}</div><div style="color:${RC[u.r]}">${RN[u.r]} Lv${u.lv}${u.lim?' +'+u.lim:''}</div><div>${ROLES[roleOf(u.c)]}・${EL[CH[u.c].e]}</div><div><b>戦力 ${power(u)}</b></div></div>`:`<div class="cell ${sel==i?'sel':''}" data-a="slot" data-i="${i}" style="height:90px;border-style:dashed">空き</div>`};
 return D.menu()+`<div class="card"><b>編成</b> 戦力 ${pw(P)} <button class="btn g" data-a="auto">おまかせ配置</button><button class="btn" data-d="autoParty">おまかせ装備</button><span class="tag f">▼ 前衛（敵に近く狙われやすい：タンク・アタッカー向き）</span><div class="grid" style="grid-template-columns:repeat(3,1fr)">${[0,1,2].map(sc).join('')}</div><span class="tag b">▼ 後衛（狙われにくい：ヒーラー・魔法・サポート向き）</span><div class="grid" style="grid-template-columns:repeat(3,1fr)">${[3,4].map(sc).join('')}</div><small>枠をタップ→ユニット（または別の枠）をタップで配置・入れ替え</small><br><small>リーダー（貸し出しキャラ）：<b>${frLendT()}</b></small></div>
 ${matCard()}${presetCard()}${sellCard()}<div class="card"><input data-f="q" placeholder="名前で検索（入力後に確定）" value="${esc(flt.q)}" style="width:100%;margin-bottom:4px"><select data-f="e"><option value="">全属性</option>${Object.keys(EL).map(k=>`<option value="${k}" ${flt.e==k?'selected':''}>${EL[k]}</option>`).join('')}</select><select data-f="ro"><option value="">全役割</option>${ROLES.map((n,i)=>`<option value="${i}" ${flt.ro===String(i)?'selected':''}>${n}</option>`).join('')}</select><select data-f="r"><option value="">全レア</option>${RN.map((n,i)=>`<option value="${i}" ${flt.r===String(i)?'selected':''}>${n}</option>`).join('')}</select><select data-f="o"><option value="p">戦力順</option><option value="r" ${flt.o=='r'?'selected':''}>レア順</option><option value="l" ${flt.o=='l'?'selected':''}>Lv順</option></select><label><input type="checkbox" data-f="s" ${flt.s?'checked':''}>色違い</label><label><input type="checkbox" data-f="fv" ${flt.fv?'checked':''}>♥のみ</label> <small>${L.length}体</small></div>
 <div class="grid g4">${L.map(u=>cardH(u,S.party.includes(u.uid)?'sel':'')).join('')}</div>`}
@@ -571,7 +573,7 @@ if(A.fl>0){g.fillStyle='rgba(255,255,255,'+Math.min(1,A.fl)+')';g.fillRect(-6,-6
 g.restore()}
 
 function frRankH(){const m=me(),rows=[{n:m.n+'（自分）',pr:S.prog,tw:S.tw|0}].concat((S.fr||[]).map(f=>({n:f.n,pr:f.pr,tw:f.tw})));rows.sort((a,b)=>(b.pr-a.pr)||((b.tw||0)-(a.tw||0)));return rows.map((r,i)=>'<div>'+(i+1)+'位 '+r.n+' ／ 第'+r.pr+'章クリア'+(r.tw==null?'':' ／ 塔'+r.tw+'階')+'</div>').join('')}
-function frView(i){const f=(S.fr||[])[i];if(!f)return;const rows=f.p.map(a=>'<div style="display:flex;gap:8px;align-items:center;margin:5px 0"><img src="'+icon(a[0],a[1],!!a[2])+'" style="width:40px"><div><b>'+CH[a[0]].n+'</b> '+RN[a[1]]+(a[2]?' 色違い':'')+'<br><small>'+EL[CH[a[0]].e]+'・'+ROLES[roleOf(a[0])]+' Lv'+a[3]+(a[4]?' 凸'+a[4]:'')+(a[5]?' ／ 属性スキルLv'+a[5]:'')+' ／ 戦力 '+frPow(a)+'</small>'+frEqH(a)+'</div></div>').join('');ov('<div class="card" style="width:100%"><h3>'+f.n+' の編成</h3>'+rows+'<small>第'+f.pr+'章クリア'+(f.tw==null?'':' ／ 塔'+f.tw+'階')+'</small><br><button class="btn g" data-a="fbat" data-i="'+i+'">この編成と模擬戦</button> <button class="btn" data-a="frd">戻る</button></div>')}
+function frView(i){const f=(S.fr||[])[i];if(!f)return;const rows=f.p.map(a=>'<div style="display:flex;gap:8px;align-items:center;margin:5px 0"><img src="'+icon(a[0],a[1],!!a[2])+'" style="width:40px"><div><b>'+CH[a[0]].n+'</b> '+RN[a[1]]+(a[2]?' 色違い':'')+'<br><small>'+EL[CH[a[0]].e]+'・'+ROLES[roleOf(a[0])]+' Lv'+a[3]+(a[4]?' 凸'+a[4]:'')+(a[5]?' ／ 属性スキルLv'+a[5]:'')+' ／ 模擬戦力 '+frPow(a)+'</small>'+frEqH(a)+'</div></div>').join('');ov('<div class="card" style="width:100%"><h3>'+f.n+' の編成</h3><small>模擬戦力には仕立て屋の効果を含みません。</small>'+rows+'<small>第'+f.pr+'章クリア'+(f.tw==null?'':' ／ 塔'+f.tw+'階')+'</small><br><button class="btn g" data-a="fbat" data-i="'+i+'">この編成と模擬戦</button> <button class="btn" data-a="frd">戻る</button></div>')}
 function spawnFr(){const b=B;b.en=b.fp.map((a,k)=>frMkU(a,1,k))}
 function startFr(i){const f=(S.fr||[])[i];if(!f)return;const al=[0,1,2,3,4].map(k=>U(S.party[k])).map((u,k)=>{if(!u)return null;const m=mkU(u.c,u.r,u.sh,u.lv,u.lim,0,k,1,u);m.uid=u.uid;return m}).filter(Boolean);if(!al.length)return;B={ch:0,w:0,al,en:[],fx:[],pp:[],st:'run',nt:0,spd:S.bsp||1,t:0,mode:'fr',fp:f.p,fn:f.n,fri:i};cl();spawn(0,0);tab='adv';render()}
 function winFr(){const b=B;b.st='win';jin([72,76,79,84]);b.res='<div class="card"><b>模擬戦 勝利！</b>（相手：'+b.fn+'）<br>模擬戦に報酬はありません<br><button class="btn" data-a="quit">戻る</button><button class="btn g" data-a="fbat" data-i="'+b.fri+'">もう一度</button></div>';const e=$('#bres');if(e)e.innerHTML=b.res}
@@ -584,7 +586,7 @@ function frPow(a){return power(frSrc(a))}
 function frEqH(a){const label=trainingLabel(frSrc(a));return label?'<br><small>キャラ強化　'+label+'</small>':''}
 const FRAPI='https://dot-collection-friends.t-t14.workers.dev';
 function frParty(){const pu=S.party.map(U).filter(Boolean);const lu=S.ld?U(S.ld):null;const L=lu?[lu].concat(pu.filter(u=>u.uid!=lu.uid)):pu;return L.slice(0,5).map(u=>[u.c,u.r,u.sh?1:0,u.lv,u.lim,u.slv|0,frEqA(u)])}function ldUid(){const u=S.ld?U(S.ld):null;return u?u.uid:(S.party[0]||0)}function frLendT(){const u=S.ld?U(S.ld):S.party.map(U).filter(Boolean)[0];return u?CH[u.c].n+' '+RN[u.r]+' Lv'+u.lv+(S.ld?'':'（編成の1番目）'):'なし'}function fobj(){const m=me();return{i:m.id,n:m.n,r:S.prog,p:frParty(),t:S.tw|0,v:(function(){try{return myScore()}catch(e){return null}})()}}
-function frReg(){if(!FRAPI||!S||!S.party||!S.party.length)return;const o=fobj(),h=JSON.stringify(o);try{if(localStorage.getItem('dc_frh')==h)return}catch(e){}fetch(FRAPI+'/register',{method:'POST',headers:{'Content-Type':'application/json'},body:h}).then(r=>{if(r.ok)try{localStorage.setItem('dc_frh',h)}catch(e){}}).catch(()=>{})}
+function frReg(){if(!FRAPI||!S||!S.party||!S.party.length)return;const o=fobj(),h=JSON.stringify(o);try{if(localStorage.getItem('dc_frh')==h)return}catch(e){}return fetch(FRAPI+'/register',{method:'POST',headers:{'Content-Type':'application/json'},body:h}).then(r=>{if(r.ok)try{localStorage.setItem('dc_frh',h)}catch(e){}}).catch(()=>{})}
 function frAddObj(o){const f=fnorm(o.i,o.n,o.r,o.p,o.t);if(f.id==me().id)throw 2;S.fr=S.fr||[];const k=S.fr.findIndex(x=>x.id==f.id);if(k>=0)S.fr[k]=f;else{if(S.fr.length>=20)throw 3;S.fr.push(f)}save();return f}
 function frSync(done){if(!FRAPI||!S||!(S.fr||[]).length){if(done)done(0);return}fetch(FRAPI+'/players?ids='+encodeURIComponent(S.fr.map(f=>f.id).join(','))).then(r=>r.json()).then(j=>{let ch=0;(j.players||[]).forEach(o=>{try{const f=fnorm(o.i,o.n,o.r,o.p,o.t),k=S.fr.findIndex(x=>x.id==f.id);if(k>=0){const old=S.fr[k];if(old.n!=f.n||old.pr!=f.pr||old.tw!=f.tw||JSON.stringify(old.p)!=JSON.stringify(f.p)){S.fr[k]=f;ch++}}}catch(e){}});if(ch)save();if(done)done(ch)}).catch(()=>{if(done)done(-1)})}
 function frIdAdd(){const v=($('#fid').value||'').trim(),e=$('#fie');if(!v){e.textContent='IDを入力してください';return}if(v==me().id){e.textContent='自分のIDです';return}if((S.fr||[]).some(x=>x.id==v)){e.textContent='すでにフレンドです';return}if((S.fp||[]).some(x=>x.i==v)){e.textContent='すでに申請中です（相手の許可待ち）';return}e.textContent='検索中…';fetch(FRAPI+'/player?id='+encodeURIComponent(v)).then(r=>r.json()).then(j=>{if(!j.ok)throw 1;const o=j.player;frPost('/request',{i:me().id,t:v}).then(r=>r.json()).then(rj=>{if(rj&&rj.st=='ok'){try{frAddObj(o);S.fdel=(S.fdel||[]).filter(x=>x!=v);save();frdV();const e2=$('#fie');if(e2)e2.textContent=o.n+' さんとフレンドになりました'}catch(x){const e2=$('#fie');if(e2)e2.textContent='フレンドが上限（20人）です'}return}S.fp=S.fp||[];S.fp.push({i:v,n:o.n});save();frdV();const e3=$('#fie');if(e3)e3.textContent=o.n+' さんに申請を送りました（相手の許可待ちです）'}).catch(()=>{const e4=$('#fie');if(e4)e4.textContent='通信できませんでした'})}).catch(()=>{const e5=$('#fie');if(e5)e5.textContent='見つからないか、通信できませんでした'})}
@@ -595,7 +597,7 @@ function helpV(){const els=['fire','ice','thunder','heal','dark','holy'];let h='
 function frAdded(t){if(!FRAPI)return;fetch(FRAPI+'/added',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({i:me().id,t:t})}).catch(()=>{})}
 function frBackfill(){if(!FRAPI||!S||!(S.fr||[]).length)return;const ids=S.fr.map(f=>f.id).slice().sort().join(',');try{if(localStorage.getItem('dc_fah')==ids)return}catch(e){}S.fr.forEach(f=>frAdded(f.id));try{localStorage.setItem('dc_fah',ids)}catch(e){}}
 function frAutoAdd(done){if(!FRAPI||!S){if(done)done(0);return}fetch(FRAPI+'/addedby?id='+encodeURIComponent(me().id)).then(r=>r.json()).then(j=>{let n=0;const del=S.fdel||[];(j.players||[]).forEach(o=>{if(del.indexOf(o.i)>=0)return;if((S.fr||[]).some(x=>x.id==o.i))return;try{frAddObj(o);n++}catch(e){}});if(done)done(n)}).catch(()=>{if(done)done(0)})}
-function rkOnV(by){by=by||rcat||'pw';rcat=by;ov('<div class="card" style="width:100%"><h3>ランキング</h3><div>読み込み中…</div></div>');try{frReg()}catch(e){}
+async function rkOnV(by){by=by||rcat||'pw';rcat=by;ov('<div class="card" style="width:100%"><h3>ランキング</h3><div>読み込み中…</div></div>');try{await frReg()}catch(e){}
 fetch(FRAPI+'/ranking?by='+by+'&id='+encodeURIComponent(me().id)).then(r=>r.json()).then(j=>{if(!j.ok)throw 0;const cn=(SCN.find(x=>x[0]==by)||[])[1]||'';const mid=me().id;const rows=j.list.map((e,i)=>'<div class="card" style="'+(e.i==mid?'border-color:#ffd23f':'')+'">'+(i+1)+'位 <b>'+e.n+'</b>'+(e.i==mid?'（自分）':'')+' '+cn+' <b>'+e.v[by]+'</b></div>').join('');ov('<div class="card" style="width:100%"><h3>ランキング</h3>'+SCN.map(function(x){return '<button class="btn '+(by==x[0]?'':'g')+'" data-a="rkon" data-i="'+x[0]+'" style="padding:4px 8px">'+x[1]+'</button>'}).join('')+'<br>'+(j.myrank?'<div class="card" style="border-color:#ffd23f">あなたは '+j.total+' 人中 <b>'+j.myrank+' 位</b>（'+cn+' '+j.myv+'）</div>':'<div><small>自分の順位はまだ登録されていません</small></div>')+(rows||'<div>まだデータがありません</div>')+'<hr><button class="btn g" data-a="cl">閉じる</button></div>')}).catch(function(){ov('<div class="card" style="width:100%"><h3>ランキング</h3><div>通信できませんでした</div><hr><button class="btn g" data-a="cl">閉じる</button></div>')})}
 
 const LCAP=[20,40,60,80,100];
@@ -672,14 +674,14 @@ const LT=['能力+4%','能力+9%','能力+15%・スキル威力+15%','能力+22%
 const limT=u=>`<b>凸ボーナス</b><br><small>${LT.map((t,i)=>`<span style="color:${u.lim>i?'#ffd23f':'#889'}">凸${i+1} ${t}</span>`).join('<br>')}</small>`;
 const sellP=u=>Math.round([10,30,100,300,1000][u.r]*(1+(u.lv-1)*.05)*(1+u.lim*.5)*(u.sh?5:1)),cand=k=>S.units.filter(u=>!S.party.includes(u.uid)&&!inPre(u.uid)&&!u.training?.some(Boolean)&&!u.sh&&!u.fav&&u.uid!=S.ld&&u.r<=k);
 let SLOPEN=false;function sellCard(){return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>まとめて売却</b>（編成・プリセット外の通常版のみ。キャラ強化済みは除外）</span><button class="btn g" data-a="tgsl" style="padding:2px 10px;flex:none">${SLOPEN?'▲ 閉じる':'▼ 開く'}</button></div>${SLOPEN?`<div style="margin-top:6px">${[0,1,2].map(k=>{const c=cand(k);return`<button class="btn g" data-a="sb" data-i="${k}" ${c.length?'':'disabled'}>${RN[k]}以下 ${c.length}体 +${c.reduce((a,u)=>a+sellP(u),0)}</button>`}).join('')}</div>`:''}</div>`}
-function statH(u){const x=stats(u);return`HP ${Math.round(x.hp)} ／ ATK ${Math.round(x.atk)}<br>DEF ${Math.round(x.def)} ／ SPD ${x.spd.toFixed(1)}<br>戦力 ${power(u)}`}
+function statH(u,r){const x=r.stats;return`HP ${Math.round(x.hp)} ／ ATK ${Math.round(x.atk)}<br>DEF ${Math.round(x.def)} ／ SPD ${x.spd.toFixed(1)}<br><b>戦力 ${r.total}</b><br>${D.breakdown(r)}`}
 function dgCard(){const el=WDE[new Date().getDay()],en=el=='all'?'全属性':EL[el]+'属性';let h='<div class="card"><h3>曜日ダンジョン（'+en+'）</h3><small>属性の石・鉱石・星片集め。1日各5回まで。</small>';TIER.forEach((T,i)=>{const L=dgLeft(i);h+='<div style="margin-top:8px"><b>'+T.n+'</b>（敵Lv'+T.lv+'） あと'+L+'回<br><button class="btn" data-a="dgo" data-i="'+i+'"'+(L<=0?' disabled':'')+'>出撃</button> <button class="btn g" data-a="dgf" data-i="'+i+'"'+(L<=0?' disabled':'')+'>周回</button><br><small>報酬：'+T.g+' GEM／鉱石'+[2,4,6,8,12][i]+'／'+(el=='all'?'ランダムな属性':EL[el])+'の石+'+T.st+'／経験の書'+(i==0?'（半分で1冊）':[0,1,2,2,3][i]+'冊')+'／星片 '+(1+T.stars)+'個</small></div>'});return h+'</div>'}
 function twCard(){return'<div class="card"><h3>無限の塔</h3><small>最高 '+(S.tw|0)+'階。5階ごとにボス（倒れた味方が復活・全員HP20%回復、ボス撃破で星片+1、当日初到達のボス階で経験の書+1と鉱石）。10階ごとに属性の石+2、節目の階でボーナスGEM。星片とおともの報酬以外の通常報酬は、その日初めて到達した階でもらえます。</small><br><button class="btn" data-a="twgo">挑戦する</button></div>'}
 function matCard(){return'<div class="card"><h3>素材</h3>経験の書 '+(S.bk|0)+'冊 ／ 鉱石 '+(S.ore|0)+'個 ／ 星片 '+(S.stars??3)+'個<br><small>属性の石：'+Object.keys(EL).map(e=>EL[e]+' '+((S.sk&&S.sk[e])|0)).join(' ／ ')+'</small><br><small>鉱石はキャラ詳細の強化に、星片は着せ替えとおともに使えます。</small>'+migrationNote()+'</div>'}
 function bkUse(id,n){const u=U(id);if(!u)return;const k=Math.min(n,S.bk|0,LCAP[u.r]-u.lv);if(k>0){S.bk-=k;u.lv+=k;save()}unitV(id)}
 function ssuUse(id){const u=U(id);if(!u)return;const el=CH[u.c].e,cost=((u.slv|0)+1)*2;S.sk=S.sk||{};if((u.slv|0)<5&&(S.sk[el]|0)>=cost){S.sk[el]-=cost;u.slv=(u.slv|0)+1;save()}unitV(id)}
-function fixXp(){let ch=0;(S.units||[]).forEach(u=>{u.xp=u.xp||0;while(u.lv<LCAP[u.r]&&u.xp>=u.lv*150){u.xp-=u.lv*150;u.lv++;ch=1}});if(ch)save()}function unitV(id){const u=U(id);if(!u)return;const ro=roleOf(u.c),inP=S.party.includes(id);
-ov(`<div class="card" style="width:100%;border-color:${RC[u.r]}"><div style="display:flex;gap:10px;align-items:center"><img src="${iconE(u)}" style="width:72px"><div><b>${CH[u.c].n}</b> ${u.sh?'✦色違い':''}<br><span style="color:${RC[u.r]}">${RN[u.r]}</span> Lv${u.lv} 凸${u.lim}<br>${EL[CH[u.c].e]}属性 ／ ${ROLES[ro]}</div></div><button class="dbtn" data-d="ward" data-v="${id}">着せ替え・シリーズ装備</button><hr>${statH(u)}<br><small>レア倍率×${RM[u.r]}${u.sh?' ／ 色違い×1.1':''}（Lv・凸・キャラ強化込み。仕立て屋の効果は冒険時に反映）</small><hr>${limT(u)}<hr><b>スキル「${EL[CH[u.c].e]}の${SK2[ro][skillOf(u.c)].n}」</b> ${u.r<2?'（★1・★2は効果が弱め）':''}<br>${skD(u.c)}<br><small>${'通常攻撃'+cdOf(u)+'回ごとに発動'}</small><br><hr><b>属性スキル「${ESK[CH[u.c].e].n}」</b>（スキルLv${u.slv|0}）<br>${ESK[CH[u.c].e].d}<br><small>役割スキルと交互に発動 ／ 属性の石で強化（効果+10%/Lv）</small><hr><b>育成</b><br>経験の書 ${(S.bk|0)}冊 <button class="btn" data-a="bk" data-i="${id}">1冊使う（Lv+1）</button><button class="btn" data-a="bkx" data-i="${id}">10冊使う</button><br>${EL[CH[u.c].e]}の石 ${((S.sk&&S.sk[CH[u.c].e])|0)}個 ${(u.slv|0)<5?`<button class="btn" data-a="ssu" data-i="${id}">スキル強化（石 ${((u.slv|0)+1)*2}個）</button>`:'<small>スキルLv MAX</small>'}<hr>${trainingCard(u)}<hr><button class="btn" data-a="pt" data-i="${id}">${inP?'編成から外す':'編成に入れる'}</button><button class="btn g" data-a="ldset" data-i="${id}">${u.uid==S.ld?'助っ人に設定中（解除）':'助っ人に設定'}</button><button class="btn g" data-a="fv" data-i="${id}">${u.fav?'♥お気に入り解除':'♡お気に入り'}</button>${inP||u.fav||u.uid==S.ld?'':`<button class="btn g" data-a="sl" data-i="${id}">売却 +${sellP(u)}</button>`}${u.fav?'<br><small>お気に入りは売却できません</small>':''}${u.uid==S.ld?'<br><small>助っ人に設定中は売却できません</small>':''}<button class="btn g" data-a="cl">閉じる</button></div>`)}
+function fixXp(){let ch=0;(S.units||[]).forEach(u=>{u.xp=u.xp||0;while(u.lv<LCAP[u.r]&&u.xp>=u.lv*150){u.xp-=u.lv*150;u.lv++;ch=1}});if(ch)save()}function unitV(id){const u=U(id);if(!u)return;const ro=roleOf(u.c),inP=S.party.includes(id),rated=D.rating(u);
+ov(`<div class="card" style="width:100%;border-color:${RC[u.r]}"><div style="display:flex;gap:10px;align-items:center"><img src="${iconE(u)}" style="width:72px"><div><b>${CH[u.c].n}</b> ${u.sh?'✦色違い':''}<br><span style="color:${RC[u.r]}">${RN[u.r]}</span> Lv${u.lv} 凸${u.lim}<br>${EL[CH[u.c].e]}属性 ／ ${ROLES[ro]}</div></div><button class="dbtn" data-d="ward" data-v="${id}">着せ替え・シリーズ装備</button><hr>${statH(u,rated)}<br><small>レア倍率×${RM[u.r]}${u.sh?' ／ 色違い×1.1':''}（Lv・凸・強化・装備込み）<br>回避・復活などの戦力は目安です。発動できない効果は加算されません。</small><hr>${limT(u)}<hr><b>スキル「${EL[CH[u.c].e]}の${SK2[ro][skillOf(u.c)].n}」</b> ${u.r<2?'（★1・★2は効果が弱め）':''}<br>${skD(u.c)}<br><small>${'通常攻撃'+rated.cd+'回ごとに発動'}</small><br><hr><b>属性スキル「${ESK[CH[u.c].e].n}」</b>（スキルLv${u.slv|0}）<br>${ESK[CH[u.c].e].d}<br><small>役割スキルと交互に発動 ／ 属性の石で強化（効果+10%/Lv）</small><hr><b>育成</b><br>経験の書 ${(S.bk|0)}冊 <button class="btn" data-a="bk" data-i="${id}">1冊使う（Lv+1）</button><button class="btn" data-a="bkx" data-i="${id}">10冊使う</button><br>${EL[CH[u.c].e]}の石 ${((S.sk&&S.sk[CH[u.c].e])|0)}個 ${(u.slv|0)<5?`<button class="btn" data-a="ssu" data-i="${id}">スキル強化（石 ${((u.slv|0)+1)*2}個）</button>`:'<small>スキルLv MAX</small>'}<hr>${trainingCard(u)}<hr><button class="btn" data-a="pt" data-i="${id}">${inP?'編成から外す':'編成に入れる'}</button><button class="btn g" data-a="ldset" data-i="${id}">${u.uid==S.ld?'助っ人に設定中（解除）':'助っ人に設定'}</button><button class="btn g" data-a="fv" data-i="${id}">${u.fav?'♥お気に入り解除':'♡お気に入り'}</button>${inP||u.fav||u.uid==S.ld?'':`<button class="btn g" data-a="sl" data-i="${id}">売却 +${sellP(u)}</button>`}${u.fav?'<br><small>お気に入りは売却できません</small>':''}${u.uid==S.ld?'<br><small>助っ人に設定中は売却できません</small>':''}<button class="btn g" data-a="cl">閉じる</button></div>`)}
 function ask(m,a,i){ov(`<div class="card"><p>${m}</p><button class="btn" data-a="${a}" data-i="${i}">はい</button><button class="btn g" data-a="cl">いいえ</button></div>`)}
 function slotCard(){let h='<div class="card"><h3>セーブデータ</h3>';for(let i=0;i<NS;i++){const d=i==cur?S:rd(i);h+=`<div class="card" style="${i==cur?'border-color:#ffd23f':''}"><b>${d&&d.snm?esc(d.snm):'スロット'+(i+1)}</b> ${i==cur?'（使用中）':''}<br>${d?`ユニット${d.units.length}体 ／ GEM ${d.gems} ／ ${d.prog}章クリア<br><small>${d.ts?new Date(d.ts).toLocaleString():''}</small>`:'<small>空き</small>'}<br>${i==cur?'':`<button class="btn" data-a="sw" data-i="${i}">${d?'切り替え':'新規開始'}</button>`}${d?`<button class="btn g" data-a="del" data-i="${i}">${i==cur?'初期化':'削除'}</button>`:''}${d?`<button class="btn g" data-a="rnm" data-i="${i}">名前</button>`:''}</div>`}
 return h+'<button class="btn" data-a="xfer">データ移行（書き出し／読み込み）</button></div>'}
@@ -1191,10 +1193,14 @@ function fit(u,look=false){
 }
 function counts(ids){return sets.map((_,i)=>ids.filter(id=>id>=0&&setOf(id)==i).length)}
 // Rate the 2-piece and additional 3-piece effects independently.
-function priorities(u){
+function affinity(u){
  const role=roleOf(u.c),skill=skillOf(u.c),el=CH[u.c].e;
  const attack=role==0||role==3&&skill!=2||role==1&&skill==0||el=='dark';
  const heals=role==2&&skill!=1||el=='heal';
+ return {role,el,attack,heals}
+}
+function priorities(u){
+ const {role,el,attack,heals}=affinity(u);
  const two=[
   [12,6,24,5,6,22,8,18,24,17],
   [11,22,8,20,26,6,24,14,8,12],
@@ -1249,27 +1255,78 @@ function autoGear(team,u){
  if(!list[0])return panel('おまかせ装備','先に仲間を編成してください。');
  undoGear={save:S,rows:list.map(v=>[v,v.gear]),uid:u?.uid};
  let html=list.map(v=>{
-  v.gear=bestGear(v);
+  const before=power(v);v.gear=bestGear(v);
   const bonuses=counts(v.gear).map((n,j)=>{
    if(n<2)return '';
    const [name,,,two,three]=sets[j];
    return '<br><small>'+name+' '+n+'点　'+two+(n>=3?' ／ '+three:'')+'</small>'
   }).join('');
-  return '<div class="drow"><b>'+CH[v.c].n+'</b>　'+ROLES[roleOf(v.c)]+' ・ '+EL[CH[v.c].e]+'属性'+(bonuses||'<br>セット効果なし')+'</div>'
+  return '<div class="drow"><b>'+CH[v.c].n+'</b>　'+ROLES[roleOf(v.c)]+' ・ '+EL[CH[v.c].e]+'属性<br>'+comparePower(before,power(v))+(bonuses||'<br>セット効果なし')+'</div>'
  }).join('');
  save();render();
  panel('おまかせ装備 ・ '+list.length+'人',html+'<div class="dhint">装備を保存しました。指定した見た目はそのままです。</div><div class="dnav">'+btn('元に戻す','undoGear')+btn('仕立て屋へ','ward',u?.uid||list[0].uid,true)+'</div>')
 }
 
+// Both battle and rating use the same additive equipment modifiers.
+const pieceMods=[['atk',.02],['def',.03],['hp',.03],['skill',.03],['crit',.02],['spd',.02]];
+const pairMods=[['g',15],['hp',.04],['atk',.04],['def',.05],['def',.06],['crit',.04],['hp',.05],['spd',.04],['atk',.04],['spd',.04]];
+function modifiers(ids){
+ const a=counts(ids),m={hp:1,atk:1,def:1,spd:1,skill:1,crit:0,g:0,sets:a};
+ function add([k,n]){m[k]+=n}
+ ids.forEach((id,i)=>{if(id>=0)add(pieceMods[i])});
+ a.forEach((n,j)=>{if(n>=2)add(pairMods[j])});
+ if(a[8]>=3)m.skill+=.12;
+ return m
+}
+function boosted(s,m){
+ return {hp:s.hp*m.hp,atk:s.atk*m.atk,def:s.def*m.def,spd:s.spd*m.spd}
+}
 function setup(u){
- let src=U(u.uid),ids=fit(src);u.style=fit(src,true);let a=u.sets=counts(ids),has=i=>ids[i]>=0;
- u.atk*=1+.02*has(0)+.04*(a[2]>=2)+.04*(a[8]>=2);
- u.def*=1+.03*has(1)+.05*(a[3]>=2)+.06*(a[4]>=2);
- u.hp=u.mhp*=1+.03*has(2)+.04*(a[1]>=2)+.05*(a[6]>=2);
- u.spd*=1+.02*has(5)+.04*(a[7]>=2)+.04*(a[9]>=2);
- u.skillBoost=1+.03*has(3)+.12*(a[8]>=3);u.crit+=.02*has(4)+.04*(a[5]>=2);
- if(a[0]>=2)u.g+=15;
+ const src=U(u.uid),m=modifiers(fit(src)),a=u.sets=m.sets;
+ u.style=fit(src,true);
+ Object.assign(u,boosted(u,m));u.mhp=u.hp;
+ u.skillBoost=m.skill;u.crit+=m.crit;u.g+=m.g;
  u.revive=a[6]>=3;u.evade=a[7]>=3?.1:0
+}
+function rating(u,ids=fit(u)){
+ const s=stats(u),m=modifiers(ids),a=m.sets;
+ const hp=s.hp/5,atk=s.atk*3,def=s.def*2,spd=s.spd*2;
+ const base=Math.round(hp+atk+def+spd);
+ const {role,attack,heals,el}=affinity(u);
+ // Use the original power weights. Approximate conditional effects for display only.
+ // A critical hit adds 50% damage. Estimate damaging skills at 1/3 of attack output.
+ const weights={hp,atk,def,spd,crit:atk*.5,skill:attack?atk/3:0,g:base/1000};
+ const points=n=>n>0?Math.max(1,Math.round(n)):0;
+ const score=([key,n])=>points(weights[key]*n);
+ const gear=ids.reduce((sum,id,i)=>sum+(id>=0?score(pieceMods[i]):0),0);
+ const cd=cdOf({...u,sets:a});
+ const special=[
+  cd<cdOf(u)?base*.18/(cd+1):0, // shorter skill cycle
+  hp*.15, // 15 seconds of regeneration
+  el=='fire'?atk*.06:0,el=='ice'?base*.04:0,
+  (hp+def)*(role==1?.15:.07),atk*.08,hp*.25,(hp+def)*.10,
+  weights.skill*.12,heals?atk*.10:0
+ ];
+ const series=a.map((n,j)=>n<2?0:score(pairMods[j])+(n>=3?points(special[j]):0));
+ const bonus=series.reduce((sum,n)=>sum+n,0);
+ return {base,gear,bonus,series,sets:a,total:base+gear+bonus,stats:boosted(s,m),cd}
+}
+function breakdown(r){
+ const rows=r.sets.map((n,j)=>n>=2?sets[j][0]+' '+n+'点 ＋'+r.series[j]:'').filter(Boolean);
+ return '<small>基本 '+r.base+'　装飾品 ＋'+r.gear+'　セット ＋'+r.bonus+'</small>'+
+  (rows.length?'<br><small>'+rows.join(' ／ ')+'</small>':'')
+}
+function comparePower(before,after){
+ const d=after-before;
+ return '戦力 '+before+' → '+after+' <b style="color:'+(d>0?'#85f0bb':d<0?'#ffad9f':'#c3d4ed')+'">（'+(d>0?'＋':'')+d+'）</b>'
+}
+function fittingPower(u,part,looks,id){
+ const ids=fit(u),now=rating(u,ids);
+ if(looks)return '<div class="drow">戦力 '+now.total+'　見た目だけの変更で戦力は変わりません。</div>';
+ const changed=id!==ids[part];
+ const next=changed?rating(u,ids.map((v,i)=>i===part?id:v)):now;
+ const label=changed?(owned(id)?'装備後　':'解放・装備後　')+comparePower(now.total,next.total):'戦力 '+now.total;
+ return '<div class="drow"><b>'+label+'</b><br>'+breakdown(next)+'</div>'
 }
 function ornament(g,id,t,moving=false){
  let s=setOf(id),k=slotOf(id),[,c,l]=sets[s],a=t*3,b=sin(a),ink='#271e40';
@@ -1342,12 +1399,13 @@ function wardrobe(uid,part=0,looks=0,test=null){
  let html='<div class="dbar">'+S.party.map(U).filter(Boolean).map(v=>btn(CH[v.c].n,'who',v.uid,v.uid==u.uid)).join('')+'</div><canvas id="preview" width="180" height="57"></canvas><div class="dnav">'+btn('効果を装備','mode',0,!looks)+btn('見た目だけ変更','mode',1,looks)+'</div>';
  if(!looks)html+='<div class="dnav">'+btn('この子におまかせ装備','autoOne',u.uid,true)+btn('編成全員におまかせ','autoParty',u.uid)+'</div><div class="dhint">解放済みの品から役割・属性・スキルに合うセットを選びます。星片の消費なし。</div>';
  html+='<div class="dnav">'+slots.map((s,i)=>btn(s+(ids[i]>=0?' ◆':''),'part',i,i==part)).join('')+'</div>';
+ html+=fittingPower(u,part,looks,id);
  html+='<b>'+CH[u.c].n+' ／ '+name+'</b>　'+(looks?'外見のみ':id>=0?bonusText[part]:'未装備')+'<br>';
  if(id>=0)html+='<small>'+sets[set][0]+'（装備中 '+a[set]+'点）　2点 '+sets[set][3]+' ／ 3点 '+sets[set][4]+'</small><br>';
  html+='<div class="dbar">'+(id<0?'':owned(id)?btn(looks?'着せ替える':'装備する','wear',id,true):id<60?btn('星片 1で解放','unlock',id,true,!shards()):'<small>'+bosses[id-60][0]+'を撃破</small>')+btn('外す','wear',-1)+(looks?btn('装備に戻す','wear',-2):'')+'</div>';
- html+='<div class="dhint">星片 '+shards()+'　冒険の勝利で＋1、曜日ダンジョンで＋1〜4。解放した品は全員で使えます。変更は次の出撃から。手動で装備すると、その部位の見た目も更新します。</div><div class="dgrid">';
+ html+='<div class="dhint">星片 '+shards()+'　冒険の勝利で＋1、曜日ダンジョンで＋1〜4。解放した品は全員で使えます。戦力表示は即時更新。戦闘への反映は次の出撃から。手動で装備すると、その部位の見た目も更新します。</div><div class="dgrid">';
  for(let j=part;j<67;j++)if(slotOf(j)==part)html+='<button class="dentry '+(j==id?'on':'')+'" data-d="try" data-v="'+j+'">'+thumb(j)+(owned(j)?'':'◇ ')+item(j)+'</button>';
- panel('星の仕立て屋',html+'</div><div class="drow">同じシリーズを2点・3点装備すると追加効果が発動します。見た目は自由に組み合わせられます。</div>')
+ panel('星の仕立て屋',html+'</div><div class="drow">同じシリーズの2点・3点効果は重ねて加算。回避や復活などは戦力の目安に換算し、使えない効果は除きます。</div>')
 }
 const shards=()=>Math.max(0,(S.stars??3)|0);
 function preview(t){
@@ -1744,7 +1802,7 @@ function extras(k,v){
  if(k=='tame'&&pets[v]&&!friend(v)&&shards()>=2){S.stars=shards()-2;S.fam??={};S.fam[v]=1;S.pet=v;save();petPage()}
 }
 
-return {prizes,result,homePet,redirect,damage,heal,menu,preview,portrait,styleIcon,action,view,bind,draw,step,spawn,tick,hit,cast,position}
+return {rating,breakdown,prizes,result,homePet,redirect,damage,heal,menu,preview,portrait,styleIcon,action,view,bind,draw,step,spawn,tick,hit,cast,position}
 })();
 
 async function ld(s){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s})}
