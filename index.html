@@ -175,21 +175,21 @@ const roleOf=c=>c==23?2:c==62?4:(c*7+3)%5;
 function stats(u){const c=u.c,ro=roleOf(c),m=RM[u.r]*(1+.05*(u.lv-1))*LM[u.lim|0]*(u.sh?1.1:1);
 let hp=260+rnd(c+1)*140,atk=28+rnd(c+2)*18,df=10+rnd(c+3)*8,sp=8+rnd(c+4)*6;
 if(ro==0)atk*=1.5;if(ro==1){hp*=1.6;df*=1.4;atk*=.7}if(ro==2)atk*=.8;if(ro==3)atk*=1.3;if(ro==4){sp*=1.15}
-const q=eqm(u);return{hp:hp*m*q.hp,atk:atk*m*q.atk,def:df*m*q.df,spd:sp*(1+.01*(u.r))*q.sp}}
+const q=trainingBonuses(u);return{hp:hp*m*q.hp,atk:atk*m*q.atk,def:df*m*q.df,spd:sp*(1+.01*(u.r))*q.sp}}
 const power=u=>{const s=stats(u);return Math.round(s.hp/5+s.atk*3+s.def*2+s.spd*2)};
 // ---- state
-let S=null,cur=0;const NS=10,DEF=()=>({gems:1500,units:[],party:[],dex:{},pity:0,prog:0,login:'',uid:1,mute:0,ts:0,bk:0,ore:0,sk:{},eq:[],iid:0,tw:0,twm:{},frg:0});
+let S=null,cur=0;const NS=10,DEF=()=>({gems:1500,units:[],party:[],dex:{},pity:0,prog:0,login:'',uid:1,mute:0,ts:0,bk:0,ore:0,sk:{},tw:0,twm:{},wardrobeVersion:1});
 const ST=(()=>{try{localStorage.setItem('_t','1');localStorage.removeItem('_t');return localStorage}catch(e){const m={};return{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}}})();
 function fresh(){S=DEF();[0,1,2,3,4].forEach(c=>addUnit({c,r:0,sh:false}));S.party=S.units.map(u=>u.uid);S.tut=0}
 function save(){S.ts=Date.now();try{ST.setItem('dc1_s'+cur,JSON.stringify(S));ST.setItem('dc1_cur',cur)}catch(e){}}
 function rd(i){try{return JSON.parse(ST.getItem('dc1_s'+i))}catch(e){return null}}
-function load(){cur=(+ST.getItem('dc1_cur')||0)%NS;let d=rd(cur);if(!d&&cur==0){try{d=JSON.parse(ST.getItem('dc1'))}catch(e){}}S=d;if(!S){fresh();save()}if(S.tut===undefined)S.tut=99;if(S.cv!==2){S.prog=Math.min(70,(S.prog||0)*3);S.cv=2;save()}fixEq();fixXp();fixDg();setTimeout(()=>{try{frReg()}catch(e){}},2500)}
+function load(){cur=(+ST.getItem('dc1_cur')||0)%NS;let d=rd(cur);if(!d&&cur==0){try{d=JSON.parse(ST.getItem('dc1'))}catch(e){}}S=d;if(!S){fresh();save()}if(S.tut===undefined)S.tut=99;if(S.cv!==2){S.prog=Math.min(70,(S.prog||0)*3);S.cv=2;save()}migrateWardrobe();fixXp();fixDg();setTimeout(()=>{try{frReg()}catch(e){}},2500)}
 function addUnit(o){if(o.r>=3)mis('r4');if(o.r==4)mis('r5');if(o.sh)mis('shy');const e=S.units.find(u=>u.c==o.c&&u.r==o.r&&u.sh==o.sh);S.dex[o.c+(o.sh?'s':'n')]=1;
 if(e){if(e.lim<5){e.lim++;return{dup:1,u:e}}const g=[5,15,50,150,250][o.r]*(o.sh?5:1);S.gems+=g;return{dup:2,u:e,g}}const u={uid:S.uid++,c:o.c,r:o.r,sh:o.sh,lv:1,lim:0,xp:0};S.units.push(u);return{dup:0,u}}
 // ---- gacha
 const BN=[{n:'通常ガチャ',rate:[50,28,15,6,1],pity:100,c:100},{n:'ピックアップガチャ',rate:[48,27,15,7,3],pity:80,c:150}];
 const gt=()=>S.gt==1?1:0;
-const VER='2.01';
+const VER='2.02';
 function feat(){const w=Math.floor(Date.now()/604800000),p=(o,k)=>Math.floor(rnd(w*31+o+k*7)*100);let a=[p(1,0),p(1,1)];if(a[1]==a[0])a[1]=(a[1]+1)%100;let b=[p(5,0),p(5,1)];b=b.filter(x=>!a.includes(x));if(b.length<2)b=[(a[0]+17)%100,(a[1]+31)%100];return{f5:a,f4:b,left:7-Math.floor((Date.now()%604800000)/86400000)}}
 function rollR(min,b){const R=BN[b|0].rate,t=R.slice(min||0).reduce((a,x)=>a+x,0);let x=Math.random()*t,a=0;for(let i=min||0;i<5;i++){a+=R[i];if(x<a)return i}return 4}
 function rollSet(n,st,b){b=b|0;const pk=b==1?'pity2':'pity',F=feat(),out=[];let has=0;for(let i=0;i<n;i++){let r;if((st[pk]|0)>=BN[b].pity-1)r=4;else r=(n==10&&i==9&&!has)?rollR(2,b):rollR(0,b);if(r>=2)has=1;st[pk]=r==4?0:(st[pk]|0)+1;let c=Math.floor(Math.random()*100);
@@ -248,7 +248,7 @@ const pw=a=>a.filter(Boolean).reduce((s,u)=>s+power(u),0),U=id=>S.units.find(u=>
 function vParty(){const L=S.units.filter(u=>(!flt.e||CH[u.c].e==flt.e)&&(flt.r===''||u.r==flt.r)&&(!flt.s||u.sh)&&(!flt.fv||u.fav)&&(flt.ro===''||roleOf(u.c)==+flt.ro)&&(!flt.q||CH[u.c].n.includes(flt.q))).sort((a,b)=>flt.o=='r'?b.r-a.r||power(b)-power(a):flt.o=='l'?b.lv-a.lv:power(b)-power(a));
 const P=[0,1,2,3,4].map(i=>U(S.party[i]));
 const sc=i=>{const u=P[i];return u?`<div class="cell ${sel==i?'sel':''}" data-a="slot" data-i="${i}" style="border-color:${RC[u.r]}"><img src="${iconE(u)}"><div>${CH[u.c].n}${u.uid==ldUid()?'<span style="position:absolute;top:2px;left:2px;background:#c9a227;color:#fff;border-radius:4px;padding:0 4px;font-size:10px;z-index:2;white-space:nowrap">リーダー</span>':''}</div><div style="color:${RC[u.r]}">${RN[u.r]} Lv${u.lv}${u.lim?' +'+u.lim:''}</div><div>${ROLES[roleOf(u.c)]}・${EL[CH[u.c].e]}</div></div>`:`<div class="cell ${sel==i?'sel':''}" data-a="slot" data-i="${i}" style="height:90px;border-style:dashed">空き</div>`};
-return D.menu()+`<div class="card"><b>編成</b> 戦力 ${pw(P)} <button class="btn g" data-a="auto">おまかせ配置</button><button class="btn g" data-a="eqa">おすすめ装備</button><span class="tag f">▼ 前衛（敵に近く狙われやすい：タンク・アタッカー向き）</span><div class="grid" style="grid-template-columns:repeat(3,1fr)">${[0,1,2].map(sc).join('')}</div><span class="tag b">▼ 後衛（狙われにくい：ヒーラー・魔法・サポート向き）</span><div class="grid" style="grid-template-columns:repeat(3,1fr)">${[3,4].map(sc).join('')}</div><small>枠をタップ→ユニット（または別の枠）をタップで配置・入れ替え</small><br><small>リーダー（貸し出しキャラ）：<b>${frLendT()}</b></small></div>
+return D.menu()+`<div class="card"><b>編成</b> 戦力 ${pw(P)} <button class="btn g" data-a="auto">おまかせ配置</button><span class="tag f">▼ 前衛（敵に近く狙われやすい：タンク・アタッカー向き）</span><div class="grid" style="grid-template-columns:repeat(3,1fr)">${[0,1,2].map(sc).join('')}</div><span class="tag b">▼ 後衛（狙われにくい：ヒーラー・魔法・サポート向き）</span><div class="grid" style="grid-template-columns:repeat(3,1fr)">${[3,4].map(sc).join('')}</div><small>枠をタップ→ユニット（または別の枠）をタップで配置・入れ替え</small><br><small>リーダー（貸し出しキャラ）：<b>${frLendT()}</b></small></div>
 ${matCard()}${presetCard()}${sellCard()}<div class="card"><input data-f="q" placeholder="名前で検索（入力後に確定）" value="${esc(flt.q)}" style="width:100%;margin-bottom:4px"><select data-f="e"><option value="">全属性</option>${Object.keys(EL).map(k=>`<option value="${k}" ${flt.e==k?'selected':''}>${EL[k]}</option>`).join('')}</select><select data-f="ro"><option value="">全役割</option>${ROLES.map((n,i)=>`<option value="${i}" ${flt.ro===String(i)?'selected':''}>${n}</option>`).join('')}</select><select data-f="r"><option value="">全レア</option>${RN.map((n,i)=>`<option value="${i}" ${flt.r===String(i)?'selected':''}>${n}</option>`).join('')}</select><select data-f="o"><option value="p">戦力順</option><option value="r" ${flt.o=='r'?'selected':''}>レア順</option><option value="l" ${flt.o=='l'?'selected':''}>Lv順</option></select><label><input type="checkbox" data-f="s" ${flt.s?'checked':''}>色違い</label><label><input type="checkbox" data-f="fv" ${flt.fv?'checked':''}>♥のみ</label> <small>${L.length}体</small></div>
 <div class="grid g4">${L.map(u=>cardH(u,S.party.includes(u.uid)?'sel':'')).join('')}</div>`}
 function vDex(){const k=dexS?'s':'n',n=CH.filter((_,i)=>S.dex[i+k]).length;
@@ -369,45 +369,93 @@ function uiV(){ov(`<div class="card" style="width:100%"><h3>UIを選ぶ</h3>${UI
 function setUI(k){UITH=k;localStorage.setItem('dc_ui',k);uiApply();cl();if(TT)titleM();else render()}
 uiApply();
 // ---- growth: element skills / accessories / dungeons / tower
-const ACN=[['つぼみ','さきかけ','まんかい','花かんむり'],['小さなキラキラ','星屑のきらめき','星のオーラ','虹のキラキラ'],['お花の輪','星屑の輪','魔法陣','虹のオーラ']];
-const ACT=['あたま','キラキラ','あしもと'],ACE=['攻撃','HP・防御','速さ'];
-const EQB=[[.05,.10,.16,.25],[.06,.12,.20,.30],[.03,.06,.10,.15]];
-const ERC=[RC[0],RC[1],RC[3],RC[4]],ESP=[50,150,500,2000],SAL=[2,6,20,60],RFG=[500,1000,2000,4000,8000];
-const eqb=i=>EQB[i.t][i.r]*(1+.06*(i.lv|0))*(1+.15*(i.rf|0));
-const itn=i=>ACN[i.t][i.r];
-const ENGC=(i,lv)=>(lv+1)*[50,80,120,200][i.r],ENGO=(i,lv)=>Math.ceil((lv+1)*[1,1.5,2,3][i.r]);
-function eqm(u){const m={hp:1,atk:1,df:1,sp:1};if(!u||!u.e||!S||!S.eq)return m;for(let t=0;t<3;t++){const it=S.eq.find(z=>z.id==u.e[t]);if(!it)continue;const b=eqb(it);if(t==0)m.atk*=1+b;else if(t==1){m.hp*=1+b;m.df*=1+b*.8}else m.sp*=1+b}return m}
-function eqx(u){const x={crit:0,red:0,g0:0};if(!u||!u.e||!S||!S.eq)return x;for(let t=0;t<3;t++){const it=S.eq.find(z=>z.id==u.e[t]);if(!it||(it.rf|0)<3)continue;if(t==0)x.crit=.1;else if(t==1)x.red=.06;else x.g0=30}return x}
-function mkItem(r,t){S.eq=S.eq||[];const it={id:(S.iid=(S.iid|0)+1),t:t===undefined?Math.floor(Math.random()*3):t,r,lv:0,rf:0};S.eq.push(it);mis('eqg');return it}
-function uAcc(u){if(!u||!u.e||!S||!S.eq)return null;const a=[-1,-1,-1];let f=false;for(let t=0;t<3;t++){const it=S.eq.find(z=>z.id==u.e[t]);if(it){a[t]=it.r;f=true}}return f?a:null}
+// The same compact stat tuples are used by older friend clients. No item IDs
+// participate in combat, rendering, party formation or stat calculation.
+const trainingBase=[[.05,.10,.16,.25],[.06,.12,.20,.30],[.03,.06,.10,.15]];
+function trainingBonuses(u){
+ const out={hp:1,atk:1,df:1,sp:1,crit:0,red:0,g0:0};
+ for(let t=0;t<3;t++){
+  const q=u.training?.[t];if(!q)continue;
+  const [r,lv,extra]=q,n=trainingBase[t][r]*(1+.06*lv)*(1+.15*extra);
+  if(t===0){out.atk+=n;if(extra>=3)out.crit=.1}
+  if(t===1){out.hp+=n;out.df+=n*.8;if(extra>=3)out.red=.06}
+  if(t===2){out.sp+=n;if(extra>=3)out.g0=30}
+ }
+ return out
+}
+function migrateWardrobe(){
+ if(S.wardrobeVersion>=1)return;
+ const items=Array.isArray(S.eq)?S.eq:[],byId=new Map(items.filter(it=>it&&it.id>0).map(it=>[it.id,it]));
+ const used=new Set(),owners={},fragments=Math.max(0,S.frg|0);
+ let ore=0;
+ for(const u of S.units){
+  if(!Array.isArray(u.e))continue;
+  if(u.e.some(Boolean))owners[u.uid]=u.e.slice();
+  const rows=[0,1,2].map(t=>{
+   const it=byId.get(u.e[t]);
+   if(!it||it.t!==t||used.has(it.id))return 0;
+   used.add(it.id);return [it.r,it.lv|0,it.rf|0]
+  });
+  if(rows.some(Boolean))u.training=frEqN(rows);
+  delete u.e
+ }
+ for(const it of byId.values()){
+  if(used.has(it.id)||!(it.r>=0&&it.r<=3))continue;
+  ore+=[2,6,20,60][it.r]+[2,6,20,60][it.r]*Math.max(0,Math.min(5,it.rf|0));
+  for(let j=1;j<=Math.min(20,it.lv|0);j++)ore+=Math.ceil(j*[1,1.5,2,3][it.r])
+ }
+ if(items.length||fragments){
+  S.wardrobeArchive={items,owners,fragments,ore};
+  S.ore=(S.ore|0)+ore;S.stars=(S.stars??3)+fragments
+ }
+ delete S.eq;delete S.frg;delete S.iid;S.wardrobeVersion=1;
+ save()
+}
+function nextTraining(u){
+ let cost=0;
+ const training=[0,1,2].map(t=>{
+  const row=u.training?.[t];if(!row){cost+=2;return [0,0,0]}
+  let [r,l,f]=row;
+  if(r<3){cost+=[6,20,60][r];r++}
+  else if(l<20){cost+=3*(l+1);l++}
+  else if(f<5){cost+=60;f++}
+  return [r,l,f]
+ });
+ return {training,cost}
+}
+function trainingLabel(u){
+ const x=trainingBonuses(u),p=n=>Math.round((n-1)*1000)/10+'%';
+ if(!u.training?.some(Boolean))return '';
+ return '攻撃+'+p(x.atk)+' ／ HP+'+p(x.hp)+' ／ 防御+'+p(x.df)+' ／ 速さ+'+p(x.sp)
+   +(x.crit?' ／ 会心+10%':'')+(x.red?' ／ 被ダメージ−6%':'')+(x.g0?' ／ 開幕ゲージ+30':'')
+}
+function trainingCard(u){
+ const {training,cost}=nextTraining(u),n=power({...u,training}),ore=S.ore|0;
+ return '<b>キャラ強化</b>　鉱石 '+ore+'個<br><small>'+(trainingLabel(u)||'鉱石で基礎能力を上げられます。')+'</small><br>'+
+ (cost?'<button class="btn g" data-a="train" data-i="'+u.uid+'" '+(ore<cost?'disabled':'')+'>鉱石 '+cost+'個で強化</button>戦力 '+power(u)+' → '+n:'強化 MAX')
+}
+function train(id){
+ const u=U(id);if(!u)return;
+ const {training,cost}=nextTraining(u);
+ if(cost>0&&(S.ore|0)>=cost){S.ore-=cost;u.training=training;save();render()}
+ unitV(id)
+}
+function migrationNote(){
+ const a=S.wardrobeArchive;
+ return !a?'':'<details><summary>仕立て屋への移行記録</summary><small>装備中の能力はキャラに引き継ぎました。未装備品から鉱石 '+(a.ore|0)+'個、欠片から星片 '+(a.fragments|0)+'個を受け取りました。</small></details>'
+}
+
 const dgLeft=t=>5-((dm().dg&&dm().dg[t])|0);
 const ESK={fire:{n:'火傷',d:'敵単体に6秒間、毎秒ATK×0.25の継続ダメージ'},ice:{n:'凍結',d:'敵単体の行動速度-40%（6秒間）'},thunder:{n:'スタン',d:'敵単体を2秒間、行動不能にする'},heal:{n:'再生',d:'味方全体を6秒間、毎秒ATK×0.15回復'},dark:{n:'吸収',d:'敵単体にATK×1.8のダメージ、与えたダメージの40%を回復'},holy:{n:'バリア',d:'味方全体にATK×1.2分のバリア（8秒間）'}};
 function accPx(g2,x,y,c){g2.fillStyle=c;g2.fillRect(x,y,1,1)}
 function accSpark(g2,x,y,c){accPx(g2,x,y,c);accPx(g2,x-1,y,c);accPx(g2,x+1,y,c);accPx(g2,x,y-1,c);accPx(g2,x,y+1,c)}
-function drawAccFeet(g2,acc,dx,dy){const t=acc?acc[2]:-1;if(t<0)return;const P=(x,y,c)=>accPx(g2,dx+x,dy+y,c);
-if(t==0){['#ff8fb3','#ffffff','#ffd23f'].forEach((c,i)=>{});[[4,18],[7,19],[10,18],[13,19],[16,18],[19,19]].forEach((p,i)=>P(p[0],p[1],['#ff8fb3','#ffffff','#ffd23f'][i%3]));[[5,19],[11,19],[17,18],[8,18],[14,18]].forEach(p=>P(p[0],p[1],'#4cd964'))}
-else if(t==1){[[4,18],[6,19],[9,18],[12,19],[15,18],[18,19],[20,18]].forEach(p=>P(p[0],p[1],'#ffd23f'));accSpark(g2,dx+2,dy+16,'#fff3b0');accSpark(g2,dx+21,dy+16,'#ffd23f')}
-else if(t==2){for(let x=6;x<=17;x++)P(x,18,'#4ac8ff');[4,5,18,19].forEach(x=>P(x,19,'#4ac8ff'));for(let x=7;x<=16;x++)P(x,19,'#bdeaff');P(8,18,'#b48cff');P(15,18,'#b48cff')}
-else{const R=['#ff5a5a','#ffa53f','#ffd23f','#4cd964','#4ac8ff','#b48cff'];for(let x=4;x<=19;x++)P(x,19,R[(x-4)%6]);for(let x=6;x<=17;x+=2)P(x,18,R[(x+2)%6]);accSpark(g2,dx+2,dy+15,'#ffd23f');accSpark(g2,dx+21,dy+14,'#ffffff')}}
-function drawAccTop(g2,acc,dx,dy,ph){if(!acc)return;const P=(x,y,c)=>accPx(g2,dx+x,dy+y,c),G1='#4cd964',G2='#2a9d4a',P1='#ffb8cc',P2='#ff8fb3',P3='#e56b93',Y='#ffd23f';const t0=acc[0],t1=acc[1];
-if(t0==0){P(15,4,G2);P(15,3,G2);P(14,3,G1);P(16,3,G1);P(14,2,P2);P(15,1,P2);P(15,2,P3);P(16,2,P2);P(15,0,P1)}
-else if(t0==1){P(15,4,G2);P(13,3,G1);P(17,3,G1);P(13,2,P1);P(17,2,P1);P(14,1,P2);P(16,1,P2);P(15,1,P2);P(15,2,P3)}
-else if(t0==2){P(15,4,G2);P(12,4,G1);P(18,4,G1);P(14,1,P2);P(16,1,P2);P(13,2,P2);P(17,2,P2);P(14,3,P2);P(16,3,P2);P(14,2,P1);P(16,2,P1);P(15,2,Y)}
-else if(t0==3){const fl=(cx,cy,pt)=>{P(cx,cy-1,pt);P(cx-1,cy,pt);P(cx+1,cy,pt);P(cx,cy+1,pt);P(cx,cy,Y)};fl(8,2,P2);fl(12,1,'#ffffff');fl(15,2,P2);P(10,2,G1);P(14,2,G1);P(17,3,G1);P(18,0,Y)}
-const tw=!ph||Math.floor(ph*1.5)%2==0;
-if(t1==0){accSpark(g2,dx+20,dy+5,Y);P(3,9,Y)}
-else if(t1==1){accSpark(g2,dx+2,dy+6,'#ffffff');if(tw)accSpark(g2,dx+21,dy+9,Y);P(4,14,Y);P(19,3,'#ffffff')}
-else if(t1==2){accSpark(g2,dx+2,dy+5,Y);accSpark(g2,dx+21,dy+4,'#ffffff');if(tw)accSpark(g2,dx+20,dy+14,Y);P(1,11,'#ffffff');P(22,10,Y);P(5,2,'#ffffff')}
-else if(t1==3){accSpark(g2,dx+2,dy+4,'#ff8fb3');accSpark(g2,dx+21,dy+3,'#4ac8ff');if(tw){accSpark(g2,dx+3,dy+13,Y);accSpark(g2,dx+20,dy+12,'#b48cff')}P(6,1,'#ff5a5a');P(17,1,'#4cd964');P(1,9,'#ffd23f');P(22,8,'#ff8fb3')}}
-function sprU(g2,u,col,x,y,fl){spr(g2,u.c,u.r,u.sh,col,x,y,0,fl);const acc=uAcc(u);if(!acc)return;if(fl){g2.save();g2.translate(x+24,y);g2.scale(-1,1);drawAccFeet(g2,acc,0,0);drawAccTop(g2,acc,0,0,0);g2.restore()}else{drawAccFeet(g2,acc,x,y);drawAccTop(g2,acc,x,y,0)}}
-const ICE={};function iconE(u){const alt=D.styleIcon(u);if(alt)return alt;const acc=uAcc(u);if(!acc)return icon(u.c,u.r,u.sh);const key=[u.c,u.r,u.sh,acc.join()].join();if(ICE[key])return ICE[key];const cv=document.createElement('canvas');cv.width=24;cv.height=20;const g2=cv.getContext('2d');drawAccFeet(g2,acc,0,0);spr(g2,u.c,u.r,u.sh,0,0,0,0);drawAccTop(g2,acc,0,0,0);return ICE[key]=cv.toDataURL()}
-const ICI={};function itemIcon(t,r){const key=t+'_'+r;if(ICI[key])return ICI[key];const cv=document.createElement('canvas');cv.width=24;cv.height=20;const g2=cv.getContext('2d');const acc=[-1,-1,-1];acc[t]=r;if(t==2)drawAccFeet(g2,acc,0,-8);else if(t==0)drawAccTop(g2,acc,-4,6,1);else drawAccTop(g2,acc,0,4,1);return ICI[key]=cv.toDataURL()}
+function iconE(u){return D.styleIcon(u)||icon(u.c,u.r,u.sh)}
 // ---- tutorial
 const TUT=[{tab:'home',x:'ようこそ！100体のドット絵キャラを集めて編成し、オートで戦う収集ゲームです。流れを6ステップで案内します。'},
 {tab:'party',x:'① 編成：前衛3・後衛2に5体を並べます。「おまかせ配置」で自動配置。枠をタップ→ユニットをタップでも変更できます。'},
 {tab:'adv',x:'② 出撃：第1章の「出撃」でオート戦闘。味方をタップするとスキルを使えます（下のボタンでも発動できます）。敵を倒すと経験値が入り、Lvが上がります。'},
 {tab:'gacha',x:'③ ガチャ：ジェムでユニットを引こう。★が多いほど強く、ごく稀に色違い（1/512）も出ます。10連は★3以上が1体確定です。'},
-{tab:'mis',x:'④ 任務：毎日のミッションでジェムがもらえます。ログインボーナスはホームから。'},{tab:'party',x:'⑤ 育成と装飾品：キャラをタップすると詳細が開きます。装飾品は3枠まで付けられ、冒険やダンジョンで手に入ります。属性スキルは役割スキルと交互に発動。経験の書と属性の石でも育てられます。'},{tab:'adv',x:'⑥ ダンジョンと塔：曜日ダンジョンでは素材・装飾品・経験の書が手に入ります。無限の塔ではどこまで登れるか挑戦できます。以上です！'}];
+{tab:'mis',x:'④ 任務：毎日のミッションでジェムがもらえます。ログインボーナスはホームから。'},{tab:'party',x:'⑤ 育成と装飾品：キャラをタップすると詳細が開きます。「着せ替え」から星の仕立て屋へ。星片で装飾品を解放し、6部位に装備できます。属性スキルは役割スキルと交互に発動。経験の書と属性の石でも育てられます。'},{tab:'adv',x:'⑥ ダンジョンと塔：曜日ダンジョンでは素材・星片・経験の書が手に入ります。無限の塔ではどこまで登れるか挑戦できます。以上です！'}];
 const tutTab=()=>S&&S.tut!==undefined&&S.tut<TUT.length?TUT[S.tut].tab:'';
 function tutR(){const e=$('#tut'),k=S.tut;if(k===undefined||k>=TUT.length){e.style.display='none';return}const t=TUT[k];e.style.display='block';
 e.innerHTML=`<div class="card" style="margin:0;border-color:#ffd23f"><b>チュートリアル ${k+1}/${TUT.length}</b><br>${t.x}<br><small>${tab==t.tab?'この画面で触ってみましょう':'光っているタブで移動できます'}</small><br><button class="btn" data-a="tn">${k==TUT.length-1?'完了（+100GEM）':'次へ'}</button><button class="btn g" data-a="ts">スキップ</button></div>`}
@@ -498,13 +546,12 @@ function spawnFr(){const b=B;b.en=b.fp.map((a,k)=>frMkU(a,1,k))}
 function startFr(i){const f=(S.fr||[])[i];if(!f)return;const al=[0,1,2,3,4].map(k=>U(S.party[k])).map((u,k)=>{if(!u)return null;const m=mkU(u.c,u.r,u.sh,u.lv,u.lim,0,k,1,u);m.uid=u.uid;return m}).filter(Boolean);if(!al.length)return;B={ch:0,w:0,al,en:[],fx:[],pp:[],st:'run',nt:0,spd:S.bsp||1,t:0,mode:'fr',fp:f.p,fn:f.n,fri:i};cl();spawn(0,0);tab='adv';render()}
 function winFr(){const b=B;b.st='win';jin([72,76,79,84]);b.res='<div class="card"><b>模擬戦 勝利！</b>（相手：'+b.fn+'）<br>模擬戦に報酬はありません<br><button class="btn" data-a="quit">戻る</button><button class="btn g" data-a="fbat" data-i="'+b.fri+'">もう一度</button></div>';const e=$('#bres');if(e)e.innerHTML=b.res}
 function frLoseH(){const b=B;return '<div class="card"><b>模擬戦 全滅…</b>（相手：'+b.fn+'）<br>模擬戦に報酬はありません<br><button class="btn" data-a="quit">戻る</button><button class="btn g" data-a="fbat" data-i="'+b.fri+'">再挑戦</button></div>'}
-function frEqA(u){return[0,1,2].map(t=>{const it=((S&&S.eq)||[]).find(z=>z.id==(u.e||[])[t]);return it?[it.r,it.lv|0,it.rf|0]:0})}
+function frEqA(u){return u.training||[0,0,0]}
 function frEqN(e){if(!Array.isArray(e))return null;const o=[0,0,0];let f=false;for(let t=0;t<3;t++){const q=e[t];if(Array.isArray(q)){o[t]=[Math.max(0,Math.min(3,q[0]|0)),Math.max(0,Math.min(20,q[1]|0)),Math.max(0,Math.min(5,q[2]|0))];f=true}}return f?o:null}
-function frSrc(a){const src={c:a[0],r:a[1],sh:!!a[2],lv:a[3],lim:a[4],slv:a[5]|0,e:[0,0,0]},tmp=[];if(a[6])for(let t=0;t<3;t++){const q=a[6][t];if(q){const it={id:-1-tmp.length,t,r:q[0],lv:q[1]|0,rf:q[2]|0};tmp.push(it);(S.eq=S.eq||[]).push(it);src.e[t]=it.id}}return{src,tmp}}
-function frClean(tmp){if(tmp.length)S.eq=S.eq.filter(z=>!tmp.includes(z))}
-function frMkU(a,side,slot){const w=frSrc(a),m=mkU(a[0],a[1],!!a[2],a[3],a[4],side,slot,1,w.src);frClean(w.tmp);return m}
-function frPow(a){const w=frSrc(a),p=power(w.src);frClean(w.tmp);return p}
-function frEqH(a){if(!a[6])return'';const ps=[];for(let t=0;t<3;t++){const q=a[6][t];if(q)ps.push('<img src="'+itemIcon(t,q[0])+'" style="width:18px;vertical-align:-4px">'+ACN[t][q[0]]+(q[1]?' +'+q[1]:'')+(q[2]?' 精錬'+q[2]:''))}return ps.length?'<br><small>'+ps.join(' ／ ')+'</small>':''}
+function frSrc(a){return {c:a[0],r:a[1],sh:!!a[2],lv:a[3],lim:a[4],slv:a[5]|0,training:frEqN(a[6])}}
+function frMkU(a,side,slot){return mkU(a[0],a[1],!!a[2],a[3],a[4],side,slot,1,frSrc(a))}
+function frPow(a){return power(frSrc(a))}
+function frEqH(a){const label=trainingLabel(frSrc(a));return label?'<br><small>キャラ強化　'+label+'</small>':''}
 const FRAPI='https://dot-collection-friends.t-t14.workers.dev';
 function frParty(){const pu=S.party.map(U).filter(Boolean);const lu=S.ld?U(S.ld):null;const L=lu?[lu].concat(pu.filter(u=>u.uid!=lu.uid)):pu;return L.slice(0,5).map(u=>[u.c,u.r,u.sh?1:0,u.lv,u.lim,u.slv|0,frEqA(u)])}function ldUid(){const u=S.ld?U(S.ld):null;return u?u.uid:(S.party[0]||0)}function frLendT(){const u=S.ld?U(S.ld):S.party.map(U).filter(Boolean)[0];return u?CH[u.c].n+' '+RN[u.r]+' Lv'+u.lv+(S.ld?'':'（編成の1番目）'):'なし'}function fobj(){const m=me();return{i:m.id,n:m.n,r:S.prog,p:frParty(),t:S.tw|0,v:(function(){try{return myScore()}catch(e){return null}})()}}
 function frReg(){if(!FRAPI||!S||!S.party||!S.party.length)return;const o=fobj(),h=JSON.stringify(o);try{if(localStorage.getItem('dc_frh')==h)return}catch(e){}fetch(FRAPI+'/register',{method:'POST',headers:{'Content-Type':'application/json'},body:h}).then(r=>{if(r.ok)try{localStorage.setItem('dc_frh',h)}catch(e){}}).catch(()=>{})}
@@ -524,11 +571,11 @@ fetch(FRAPI+'/ranking?by='+by+'&id='+encodeURIComponent(me().id)).then(r=>r.json
 const LCAP=[20,40,60,80,100];
 const LCL=[10,15,20,28,34,41,47,50,62,78],LCM=[.75,.82,.88,1.18,1.21,1.25,1.28,1.32,1.85,2.45],LCR=[0,0,1,1,1,1,1,1,1,1],LCT=[0,4,8,12,16,20,24,28,32,36];
 const LCRW=[{f:2},{b:1},{st:3},{f:3},{b:2},{st:4},{f:4},{b:3},{st:5},{f:6,b:2}];
-function lcCard(){const c=S.lc|0;let h='<div class="card"><h3>★3以下チャレンジ</h3><small>★3以下だけで挑む特別な戦い。★3は編成に1体まで。助っ人は参加しません。初回クリアで装飾の欠片・経験の書・属性の石がもらえます。</small><div style="margin-top:8px">';for(let s=0;s<10;s++){h+='<button class="btn'+(s<c?' g':'')+'" data-a="lco" data-i="'+s+'"'+(s<=c?'':' disabled')+'>第'+(s+1)+'戦'+(s<c?' ✔':'')+'</button> '}return h+'</div><small>敵の強さ： 第1戦 Lv'+LCL[0]+'〜 → 第10戦 Lv'+LCL[9]+'〜 ／ クリア '+c+' / 10</small></div>'}
+function lcCard(){const c=S.lc|0;let h='<div class="card"><h3>★3以下チャレンジ</h3><small>★3以下だけで挑む特別な戦い。★3は編成に1体まで。助っ人は参加しません。初回クリアで星片・経験の書・属性の石がもらえます。</small><div style="margin-top:8px">';for(let s=0;s<10;s++){h+='<button class="btn'+(s<c?' g':'')+'" data-a="lco" data-i="'+s+'"'+(s<=c?'':' disabled')+'>第'+(s+1)+'戦'+(s<c?' ✔':'')+'</button> '}return h+'</div><small>敵の強さ： 第1戦 Lv'+LCL[0]+'〜 → 第10戦 Lv'+LCL[9]+'〜 ／ クリア '+c+' / 10</small></div>'}
 function startLc(s){const pt=[0,1,2,3,4].map(i=>U(S.party[i])).filter(Boolean);if(!pt.length)return;if(pt.some(u=>u.r>2)){ov('<div class="card" style="width:100%"><b>編成エラー</b><br>★3以下チャレンジには ★4以上のユニットは参加できません。<br><button class="btn" data-a="cl">閉じる</button></div>');return}if(pt.filter(u=>u.r==2).length>1){ov('<div class="card" style="width:100%"><b>編成エラー</b><br>★3のユニットは1体までです。<br><button class="btn" data-a="cl">閉じる</button></div>');return}startMode('lc',s);if(B){B.ch=LCT[s];B.lc=s}}
 function spawnLc(w){const s=B.tier,boss=w==3,n=boss?3:Math.min(5,2+w);B.seed=(B.seed||0)+1;B.en=[];for(let k=0;k<n;k++){const c=Math.floor(rnd(B.seed*77+w*13+k*7+s*31+3)*100),b=boss&&k==0,r=LCR[s];B.en.push(mkU(c,b?Math.min(2,r+1):r,false,LCL[s]+w*2,0,1,k,LCM[s]*(b?2+s*.05:1)))}}
-function winLc(){const b=B,s=b.tier,first=(S.lc|0)<=s,g=first?300+s*150:60+s*30,rw=LCRW[s];let el=null;S.gems+=g;if(first){S.lc=Math.max(S.lc|0,s+1);if(rw.f)S.frg=(S.frg|0)+rw.f;if(rw.b)S.bk=(S.bk|0)+rw.b;if(rw.st){S.sk=S.sk||{};el=Object.keys(EL)[s%6];S.sk[el]=(S.sk[el]|0)+rw.st}}save();b.st='win';b.win={g,first,rw,el};jin([72,76,79,84]);b.res=winLcH();const x=$('#bres');if(x)x.innerHTML=b.res}
-function winLcH(){const b=B,w=b.win,rw=w.rw;return '<div class="card"><b>第'+(b.tier+1)+'戦 クリア！</b> +'+w.g+' GEM ／ 経験値 +'+(b.xp||0)+(w.first?'<br>初回クリア報酬：'+[rw.f?'装飾の欠片 +'+rw.f:'',rw.b?'経験の書 +'+rw.b:'',rw.st?EL[w.el]+'の石 +'+rw.st:''].filter(Boolean).join(' ／ '):'')+'<br><button class="btn" data-a="quit">戻る</button><button class="btn g" data-a="lco" data-i="'+b.tier+'">もう一度</button>'+(b.tier<9&&w.first?' <button class="btn g" data-a="lco" data-i="'+(b.tier+1)+'">次の戦いへ</button>':'')+'</div>'}
+function winLc(){const b=B,s=b.tier,first=(S.lc|0)<=s,g=first?300+s*150:60+s*30,rw=LCRW[s];let el=null;S.gems+=g;if(first){S.lc=Math.max(S.lc|0,s+1);if(rw.f)S.stars=(S.stars??3)+rw.f;if(rw.b)S.bk=(S.bk|0)+rw.b;if(rw.st){S.sk=S.sk||{};el=Object.keys(EL)[s%6];S.sk[el]=(S.sk[el]|0)+rw.st}}save();b.st='win';b.win={g,first,rw,el};jin([72,76,79,84]);b.res=winLcH();const x=$('#bres');if(x)x.innerHTML=b.res}
+function winLcH(){const b=B,w=b.win,rw=w.rw;return '<div class="card"><b>第'+(b.tier+1)+'戦 クリア！</b> +'+w.g+' GEM ／ 経験値 +'+(b.xp||0)+(w.first?'<br>初回クリア報酬：'+[rw.f?'星片 +'+rw.f:'',rw.b?'経験の書 +'+rw.b:'',rw.st?EL[w.el]+'の石 +'+rw.st:''].filter(Boolean).join(' ／ '):'')+'<br><button class="btn" data-a="quit">戻る</button><button class="btn g" data-a="lco" data-i="'+b.tier+'">もう一度</button>'+(b.tier<9&&w.first?' <button class="btn g" data-a="lco" data-i="'+(b.tier+1)+'">次の戦いへ</button>':'')+'</div>'}
 function fixDg(){if(S.dgm2)return;S.dgm2=1;const d=S.dm;if(d&&d.dg){const g=d.dg;d.dg={0:g[0]|0,1:g[1]|0,3:g[2]|0,4:g[3]|0}}}
 let FRQ=[];
 const frPost=(p,b)=>fetch(FRAPI+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
@@ -593,30 +640,16 @@ mt=setInterval(()=>{const d=mot[cur];g2.clearRect(0,0,24,20);spr(g2,i,r,!!dexS,d
 const skD=c=>{const ro=roleOf(c),SK=SK2[ro][skillOf(c)];return[['敵単体にATK×'+SK.m+'の大ダメージ','敵単体にATK×'+SK.m+'を3回攻撃','敵の前列全体にATK×'+SK.m+'のダメージ'],['敵単体にATK×'+SK.m+'の攻撃＋自身の被ダメージ-35%（8秒）','味方全員の被ダメージ-35%（8秒）','敵全員の攻撃を自分に集中させる＋自身の被ダメージ-35%（6秒）'],['味方全体をATK×'+SK.m+'回復（全員HP90%以上なら温存）','倒れた味方1人をHP50%で復活（同じ味方は1ウェーブに1回まで／対象がいない間は温存）','味方全体を10秒かけて合計ATK×'+SK.m+'回復'],['敵全体にATK×'+SK.m+'の魔法ダメージ','敵全体にATK×'+SK.m+'の大ダメージ（発動まで+1回）','敵全体の攻撃・防御-25%（8秒）'],['味方全体の攻撃+30%・行動速度+20%（8秒）','味方全体の会心率+20%（8秒）','味方全員のスキルゲージ+1']][ro][skillOf(c)]};
 const LT=['能力+4%','能力+9%','能力+15%・スキル威力+15%','能力+22%・開幕スキルゲージ+1','能力+30%・スキル間隔-1（最小2）'];
 const limT=u=>`<b>凸ボーナス</b><br><small>${LT.map((t,i)=>`<span style="color:${u.lim>i?'#ffd23f':'#889'}">凸${i+1} ${t}</span>`).join('<br>')}</small>`;
-const sellP=u=>Math.round([10,30,100,300,1000][u.r]*(1+(u.lv-1)*.05)*(1+u.lim*.5)*(u.sh?5:1)),cand=k=>S.units.filter(u=>!S.party.includes(u.uid)&&!inPre(u.uid)&&!u.sh&&!u.fav&&u.uid!=S.ld&&u.r<=k);
-let SLOPEN=false;function sellCard(){return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>まとめて売却</b>（編成・プリセット外の通常版のみ）</span><button class="btn g" data-a="tgsl" style="padding:2px 10px;flex:none">${SLOPEN?'▲ 閉じる':'▼ 開く'}</button></div>${SLOPEN?`<div style="margin-top:6px">${[0,1,2].map(k=>{const c=cand(k);return`<button class="btn g" data-a="sb" data-i="${k}" ${c.length?'':'disabled'}>${RN[k]}以下 ${c.length}体 +${c.reduce((a,u)=>a+sellP(u),0)}</button>`}).join('')}</div>`:''}</div>`}
+const sellP=u=>Math.round([10,30,100,300,1000][u.r]*(1+(u.lv-1)*.05)*(1+u.lim*.5)*(u.sh?5:1)),cand=k=>S.units.filter(u=>!S.party.includes(u.uid)&&!inPre(u.uid)&&!u.training?.some(Boolean)&&!u.sh&&!u.fav&&u.uid!=S.ld&&u.r<=k);
+let SLOPEN=false;function sellCard(){return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>まとめて売却</b>（編成・プリセット外の通常版のみ。キャラ強化済みは除外）</span><button class="btn g" data-a="tgsl" style="padding:2px 10px;flex:none">${SLOPEN?'▲ 閉じる':'▼ 開く'}</button></div>${SLOPEN?`<div style="margin-top:6px">${[0,1,2].map(k=>{const c=cand(k);return`<button class="btn g" data-a="sb" data-i="${k}" ${c.length?'':'disabled'}>${RN[k]}以下 ${c.length}体 +${c.reduce((a,u)=>a+sellP(u),0)}</button>`}).join('')}</div>`:''}</div>`}
 function statH(u){const x=stats(u);return`HP ${Math.round(x.hp)} ／ ATK ${Math.round(x.atk)}<br>DEF ${Math.round(x.def)} ／ SPD ${x.spd.toFixed(1)}<br>戦力 ${power(u)}`}
-function dgCard(){const el=WDE[new Date().getDay()],en=el=='all'?'全属性':EL[el]+'属性';let h='<div class="card"><h3>曜日ダンジョン（'+en+'）</h3><small>属性の石・鉱石・装飾品集め。1日各5回まで。</small>';TIER.forEach((T,i)=>{const L=dgLeft(i);h+='<div style="margin-top:8px"><b>'+T.n+'</b>（敵Lv'+T.lv+'） あと'+L+'回<br><button class="btn" data-a="dgo" data-i="'+i+'"'+(L<=0?' disabled':'')+'>出撃</button> <button class="btn g" data-a="dgf" data-i="'+i+'"'+(L<=0?' disabled':'')+'>周回</button><br><small>報酬：'+T.g+' GEM／鉱石'+[2,4,6,8,12][i]+'／'+(el=='all'?'ランダムな属性':EL[el])+'の石+'+T.st+'／経験の書'+(i==0?'（半分で1冊）':[0,1,2,2,3][i]+'冊')+(T.frg?'／装飾の欠片+'+T.frg:'')+'／装飾品'+Math.round(T.eq*100)+'%</small></div>'});return h+'</div>'}
-function twCard(){return'<div class="card"><h3>無限の塔</h3><small>最高 '+(S.tw|0)+'階。5階ごとにボス（倒れた味方が復活・全員HP20%回復、初到達のボス階で経験の書+1）。10階ごとに属性の石+2、節目の階でボーナスGEM。報酬はその日初めて到達した階だけもらえます。</small><br><button class="btn" data-a="twgo">挑戦する</button></div>'}
-function matCard(){return'<div class="card"><h3>素材</h3>経験の書 '+(S.bk|0)+'冊 ／ 鉱石 '+(S.ore|0)+'個 ／ 装飾の欠片 '+(S.frg|0)+'個<br><small>属性の石：'+Object.keys(EL).map(e=>EL[e]+' '+((S.sk&&S.sk[e])|0)).join(' ／ ')+'</small><br><button class="btn" data-a="crf" data-i="3">装飾品を作る（段階3・欠片8個）</button><button class="btn" data-a="crf" data-i="4">装飾品を作る（段階4・欠片25個）</button><br><small>段階3・4は欠片で作ります。欠片は中級以上のダンジョン、塔のボス、装飾品の分解で入手。</small></div>'}
-function craftV(stage){const cost=stage==3?8:25;let h='<div class="card" style="width:100%"><h3>装飾品を作る（段階'+stage+'）</h3>装飾の欠片 '+(S.frg|0)+'個 ／ 必要 '+cost+'個<br>';[0,1,2].forEach(t=>{h+='<button class="btn" data-a="crm" data-i="'+(stage*10+t)+'"'+((S.frg|0)<cost?' disabled':'')+'><img src="'+itemIcon(t,stage-1)+'" style="width:30px;vertical-align:middle"> '+ACN[t][stage-1]+'（'+ACT[t]+'・'+ACE[t]+'）</button><br>'});h+='<button class="btn g" data-a="cl">閉じる</button></div>';ov(h)}
-let EQCTX={uid:0,slot:0},ITCTX=0;
-function eqV(uid,slot){EQCTX={uid,slot};const u=U(uid);if(!u)return;S.eq=S.eq||[];u.e=u.e||[0,0,0];const cur=S.eq.find(z=>z.id==u.e[slot]);let h='<div class="card" style="width:100%"><h3>'+ACT[slot]+'の装飾品</h3>';if(cur)h+='<div class="card">装備中：<img src="'+itemIcon(cur.t,cur.r)+'" style="width:36px;vertical-align:middle"> <b>'+itn(cur)+'</b> '+ACE[slot]+'+'+Math.round(eqb(cur)*100)+'%（強化+'+(cur.lv|0)+'／精錬'+(cur.rf|0)+'）<br><button class="btn g" data-a="itv" data-i="'+cur.id+'">詳細・強化</button> <button class="btn g" data-a="equ">外す</button></div>';
-const list=S.eq.filter(z=>z.t==slot&&z.id!=u.e[slot]);if(!list.length)h+='<small>この枠の装飾品は他に持っていません。</small>';const cpct=cur?Math.round(eqb(cur)*100):0;const dtxt=it=>{if(!cur)return'';const d=Math.round(eqb(it)*100)-cpct;return '<small>（今の装備と比べて '+(d>0?'+'+d+'%':d<0?d+'%':'同じ')+'）</small>'};const owned=[],free=[];list.forEach(it=>{const owner=S.units.find(x=>x.e&&x.e[slot]==it.id);if(owner)owned.push([it,owner]);else free.push(it)});const groups={};free.forEach(it=>{const k=it.r+'/'+(it.lv|0)+'/'+(it.rf|0);(groups[k]=groups[k]||[]).push(it)});Object.values(groups).sort((a,b)=>eqb(b[0])-eqb(a[0])).forEach(g=>{const it=g[0];h+='<div class="card"><img src="'+itemIcon(it.t,it.r)+'" style="width:36px;vertical-align:middle"> <b>'+itn(it)+'</b> '+ACE[slot]+'+'+Math.round(eqb(it)*100)+'%（強化+'+(it.lv|0)+'／精錬'+(it.rf|0)+'）'+(g.length>1?' <b>×'+g.length+'個</b>':'')+dtxt(it)+'<br><button class="btn" data-a="eqs" data-i="'+it.id+'">装備する</button> <button class="btn g" data-a="itv" data-i="'+it.id+'">詳細・強化</button></div>'});owned.sort((a,b)=>eqb(b[0])-eqb(a[0])).forEach(pr=>{const it=pr[0],owner=pr[1];h+='<div class="card"><img src="'+itemIcon(it.t,it.r)+'" style="width:36px;vertical-align:middle"> <b>'+itn(it)+'</b> '+ACE[slot]+'+'+Math.round(eqb(it)*100)+'%（強化+'+(it.lv|0)+'／精錬'+(it.rf|0)+'）'+'<br><small>'+CH[owner.c].n+'が装備中（付け替えます）</small>'+dtxt(it)+'<br><button class="btn" data-a="eqs" data-i="'+it.id+'">装備する</button> <button class="btn g" data-a="itv" data-i="'+it.id+'">詳細</button></div>'});
-h+='<button class="btn g" data-a="equb">戻る</button></div>';ov(h)}
-function itV(iid){ITCTX=iid;const it=S.eq.find(z=>z.id==iid);if(!it)return;const lv=it.lv|0,rf=it.rf|0,owner=S.units.find(x=>x.e&&x.e.includes(it.id)),frg=it.r==1?1:it.r==2?4:it.r==3?8:0;const pct=Math.round(eqb(it)*100);const RFX=['会心率+10%','受けるダメージ-6%','戦闘開始時のゲージ+30'];let h='<div class="card" style="width:100%"><h3><img src="'+itemIcon(it.t,it.r)+'" style="width:44px;vertical-align:middle"> '+itn(it)+'</h3>'+ACT[it.t]+'の装飾品 ／ '+ACE[it.t]+'+'+pct+'%<br>強化 +'+lv+' ／ 精錬 '+rf+(rf>=3?'<br><small>精錬効果：'+RFX[it.t]+'</small>':'')+(owner?'<br><small>'+CH[owner.c].n+'が装備中</small>':'');h+='<br><small>所持： GEM '+(S.gems|0)+' ／ 鉱石 '+(S.ore|0)+'個 ／ 装飾の欠片 '+(S.frg|0)+'個</small>'; if(lv<20){const c=ENGC(it,lv),o=ENGO(it,lv),np=Math.round(eqb({t:it.t,r:it.r,lv:lv+1,rf:rf})*100);h+='<br><button class="btn" data-a="enh">強化する（'+c+' GEM／鉱石'+o+'個）</button> <small>効果 +'+pct+'% → +'+np+'%</small>'+(S.gems<c?'<br><small>GEMが あと '+(c-S.gems)+' 不足しています</small>':(S.ore|0)<o?'<br><small>鉱石が あと '+(o-(S.ore|0))+'個 不足しています</small>':'')}else h+='<br><small>強化は最大です（+20）</small>'; if(rf<5){const dups=S.eq.filter(z=>z.id!=it.id&&z.t==it.t&&z.r==it.r&&!S.units.some(x=>x.e&&x.e.includes(z.id))).length,np2=Math.round(eqb({t:it.t,r:it.r,lv:lv,rf:rf+1})*100);h+='<br><button class="btn" data-a="rfn">精錬する（'+RFG[rf]+' GEM／同じ装飾品1個）</button> <small>効果 +'+pct+'% → +'+np2+'%</small><br><small>材料（同じ装飾品・未装備）： '+dups+'個'+(dups?'':'（ありません）')+'</small>'+(rf==2?'<br><small>精錬3で「'+RFX[it.t]+'」が付きます</small>':'')+(S.gems<RFG[rf]?'<br><small>GEMが あと '+(RFG[rf]-S.gems)+' 不足しています</small>':'')}else h+='<br><small>精錬は最大です（5）</small>'; if(!owner)h+='<br><button class="btn g" data-a="sal">分解する（鉱石'+SAL[it.r]+'個'+(frg?'／欠片+'+frg:'')+'）</button> <button class="btn g" data-a="esl">売却（+'+ESP[it.r]+' GEM）</button>'; h+='<br><button class="btn g" data-a="itb">戻る</button></div>';ov(h)}
+function dgCard(){const el=WDE[new Date().getDay()],en=el=='all'?'全属性':EL[el]+'属性';let h='<div class="card"><h3>曜日ダンジョン（'+en+'）</h3><small>属性の石・鉱石・星片集め。1日各5回まで。</small>';TIER.forEach((T,i)=>{const L=dgLeft(i);h+='<div style="margin-top:8px"><b>'+T.n+'</b>（敵Lv'+T.lv+'） あと'+L+'回<br><button class="btn" data-a="dgo" data-i="'+i+'"'+(L<=0?' disabled':'')+'>出撃</button> <button class="btn g" data-a="dgf" data-i="'+i+'"'+(L<=0?' disabled':'')+'>周回</button><br><small>報酬：'+T.g+' GEM／鉱石'+[2,4,6,8,12][i]+'／'+(el=='all'?'ランダムな属性':EL[el])+'の石+'+T.st+'／経験の書'+(i==0?'（半分で1冊）':[0,1,2,2,3][i]+'冊')+'／星片 '+(1+T.stars)+'個</small></div>'});return h+'</div>'}
+function twCard(){return'<div class="card"><h3>無限の塔</h3><small>最高 '+(S.tw|0)+'階。5階ごとにボス（倒れた味方が復活・全員HP20%回復、ボス撃破で星片+1、当日初到達のボス階で経験の書+1と鉱石）。10階ごとに属性の石+2、節目の階でボーナスGEM。星片とおともの報酬以外の通常報酬は、その日初めて到達した階でもらえます。</small><br><button class="btn" data-a="twgo">挑戦する</button></div>'}
+function matCard(){return'<div class="card"><h3>素材</h3>経験の書 '+(S.bk|0)+'冊 ／ 鉱石 '+(S.ore|0)+'個 ／ 星片 '+(S.stars??3)+'個<br><small>属性の石：'+Object.keys(EL).map(e=>EL[e]+' '+((S.sk&&S.sk[e])|0)).join(' ／ ')+'</small><br><small>鉱石はキャラ詳細の強化に、星片は着せ替えとおともに使えます。</small>'+migrationNote()+'</div>'}
 function bkUse(id,n){const u=U(id);if(!u)return;const k=Math.min(n,S.bk|0,LCAP[u.r]-u.lv);if(k>0){S.bk-=k;u.lv+=k;save()}unitV(id)}
 function ssuUse(id){const u=U(id);if(!u)return;const el=CH[u.c].e,cost=((u.slv|0)+1)*2;S.sk=S.sk||{};if((u.slv|0)<5&&(S.sk[el]|0)>=cost){S.sk[el]-=cost;u.slv=(u.slv|0)+1;save()}unitV(id)}
-function fixXp(){let ch=0;(S.units||[]).forEach(u=>{u.xp=u.xp||0;while(u.lv<LCAP[u.r]&&u.xp>=u.lv*150){u.xp-=u.lv*150;u.lv++;ch=1}});if(ch)save()}function fixEq(){S.eq=S.eq||[];let ch=0;let mx=0;S.eq.forEach(z=>{if(z.id>0)mx=Math.max(mx,z.id)});S.iid=Math.max(S.iid|0,mx);const used=new Set();S.eq.forEach(z=>{if(!(z.id>0)||used.has(z.id)){z.id=++S.iid;ch=1}used.add(z.id)});const ids=new Set(S.eq.map(z=>z.id));S.units.forEach(u=>{if(!u.e)return;for(let s2=0;s2<3;s2++){if(u.e[s2]&&!ids.has(u.e[s2])){u.e[s2]=0;ch=1}}});if(ch)save()}
-function eqAuto(){const P=[0,1,2,3,4].map(i=>U(S.party[i])).filter(Boolean);if(!P.length||!(S.eq||[]).length)return;const PRIO=[[0,3,4,2,1],[1,0,4,3,2],[4,2,3,0,1]];S.units.forEach(u=>{u.e=[0,0,0]});for(let slot=0;slot<3;slot++){const items=S.eq.filter(z=>z.t==slot).sort((a,b)=>eqb(b)-eqb(a));const us=[...P].sort((a,b)=>PRIO[slot].indexOf(roleOf(a.c))-PRIO[slot].indexOf(roleOf(b.c))||power(b)-power(a));us.forEach((u,k)=>{if(items[k])u.e[slot]=items[k].id})}save();render();const rows=P.map(u=>{const ns=[0,1,2].map(s2=>{const it=S.eq.find(z=>z.id==u.e[s2]);return it?itn(it):'なし'});return '<b>'+CH[u.c].n+'</b>：'+ns.join('／')}).join('<br>');ov('<div class="card" style="width:100%"><h3>おすすめ装備</h3><small>役割に合わせて、効果の高いものから付けました（編成外のキャラの装備は外れています）。</small><p>'+rows+'</p><button class="btn" data-a="cl">OK</button></div>')}
-function eqSet(iid){const u=U(EQCTX.uid);if(!u)return;u.e=u.e||[0,0,0];S.units.forEach(x=>{if(x.e&&x.e[EQCTX.slot]==iid)x.e[EQCTX.slot]=0});u.e[EQCTX.slot]=iid;save();eqV(EQCTX.uid,EQCTX.slot)}
-function eqOff(){const u=U(EQCTX.uid);if(!u||!u.e)return;u.e[EQCTX.slot]=0;save();eqV(EQCTX.uid,EQCTX.slot)}
-function itEnh(){const it=S.eq.find(z=>z.id==ITCTX);if(!it)return;const lv=it.lv|0;if(lv<20&&S.gems>=ENGC(it,lv)&&(S.ore|0)>=ENGO(it,lv)){S.gems-=ENGC(it,lv);S.ore-=ENGO(it,lv);it.lv=lv+1;save()}itV(ITCTX)}
-function itRef(){const it=S.eq.find(z=>z.id==ITCTX);if(!it)return;const rf=it.rf|0;if(rf>=5)return itV(ITCTX);const dup=S.eq.find(z=>z.id!=it.id&&z.t==it.t&&z.r==it.r&&!S.units.some(x=>x.e&&x.e.includes(z.id)));if(dup&&S.gems>=RFG[rf]){S.gems-=RFG[rf];S.eq=S.eq.filter(z=>z.id!=dup.id);it.rf=rf+1;save()}itV(ITCTX)}
-function itSal(){const it=S.eq.find(z=>z.id==ITCTX);if(!it||S.units.some(x=>x.e&&x.e.includes(it.id)))return;S.ore=(S.ore|0)+SAL[it.r];S.frg=(S.frg|0)+(it.r==1?1:it.r==2?4:it.r==3?8:0);S.eq=S.eq.filter(z=>z.id!=it.id);save();eqV(EQCTX.uid,EQCTX.slot)}
-function itSell(){const it=S.eq.find(z=>z.id==ITCTX);if(!it||S.units.some(x=>x.e&&x.e.includes(it.id)))return;S.gems+=ESP[it.r];S.eq=S.eq.filter(z=>z.id!=it.id);save();eqV(EQCTX.uid,EQCTX.slot)}
-function unitV(id){const u=U(id);if(!u)return;const ro=roleOf(u.c),inP=S.party.includes(id);
-ov(`<div class="card" style="width:100%;border-color:${RC[u.r]}"><div style="display:flex;gap:10px;align-items:center"><img src="${iconE(u)}" style="width:72px"><div><b>${CH[u.c].n}</b> ${u.sh?'✦色違い':''}<br><span style="color:${RC[u.r]}">${RN[u.r]}</span> Lv${u.lv} 凸${u.lim}<br>${EL[CH[u.c].e]}属性 ／ ${ROLES[ro]}</div></div><button class="dbtn" data-d="ward" data-v="${id}">着せ替え・シリーズ装備</button><hr>${statH(u)}<br><small>レア倍率×${RM[u.r]}${u.sh?' ／ 色違い×1.1':''}（Lv・凸・装備の補正込み）</small><hr>${limT(u)}<hr><b>スキル「${EL[CH[u.c].e]}の${SK2[ro][skillOf(u.c)].n}」</b> ${u.r<2?'（★1・★2は効果が弱め）':''}<br>${skD(u.c)}<br><small>${'通常攻撃'+cdOf(u)+'回ごとに発動'}</small><br><hr><b>属性スキル「${ESK[CH[u.c].e].n}」</b>（スキルLv${u.slv|0}）<br>${ESK[CH[u.c].e].d}<br><small>役割スキルと交互に発動 ／ 属性の石で強化（効果+10%/Lv）</small><hr><b>育成</b><br>経験の書 ${(S.bk|0)}冊 <button class="btn" data-a="bk" data-i="${id}">1冊使う（Lv+1）</button><button class="btn" data-a="bkx" data-i="${id}">10冊使う</button><br>${EL[CH[u.c].e]}の石 ${((S.sk&&S.sk[CH[u.c].e])|0)}個 ${(u.slv|0)<5?`<button class="btn" data-a="ssu" data-i="${id}">スキル強化（石 ${((u.slv|0)+1)*2}個）</button>`:'<small>スキルLv MAX</small>'}<hr><b>装飾品</b><br>${[0,1,2].map(t=>{const it=S.eq?S.eq.find(z=>z.id==(u.e&&u.e[t])):null;return`<button class="btn g" data-a="eqo" data-i="${id*10+t}">${ACT[t]}：${it?itn(it):'なし'}</button>`}).join(' ')}<br><button class="btn" data-a="pt" data-i="${id}">${inP?'編成から外す':'編成に入れる'}</button><button class="btn g" data-a="ldset" data-i="${id}">${u.uid==S.ld?'助っ人に設定中（解除）':'助っ人に設定'}</button><button class="btn g" data-a="fv" data-i="${id}">${u.fav?'♥お気に入り解除':'♡お気に入り'}</button>${inP||u.fav||u.uid==S.ld?'':`<button class="btn g" data-a="sl" data-i="${id}">売却 +${sellP(u)}</button>`}${u.fav?'<br><small>お気に入りは売却できません</small>':''}${u.uid==S.ld?'<br><small>助っ人に設定中は売却できません</small>':''}<button class="btn g" data-a="cl">閉じる</button></div>`)}
+function fixXp(){let ch=0;(S.units||[]).forEach(u=>{u.xp=u.xp||0;while(u.lv<LCAP[u.r]&&u.xp>=u.lv*150){u.xp-=u.lv*150;u.lv++;ch=1}});if(ch)save()}function unitV(id){const u=U(id);if(!u)return;const ro=roleOf(u.c),inP=S.party.includes(id);
+ov(`<div class="card" style="width:100%;border-color:${RC[u.r]}"><div style="display:flex;gap:10px;align-items:center"><img src="${iconE(u)}" style="width:72px"><div><b>${CH[u.c].n}</b> ${u.sh?'✦色違い':''}<br><span style="color:${RC[u.r]}">${RN[u.r]}</span> Lv${u.lv} 凸${u.lim}<br>${EL[CH[u.c].e]}属性 ／ ${ROLES[ro]}</div></div><button class="dbtn" data-d="ward" data-v="${id}">着せ替え・シリーズ装備</button><hr>${statH(u)}<br><small>レア倍率×${RM[u.r]}${u.sh?' ／ 色違い×1.1':''}（Lv・凸・キャラ強化込み。仕立て屋の効果は冒険時に反映）</small><hr>${limT(u)}<hr><b>スキル「${EL[CH[u.c].e]}の${SK2[ro][skillOf(u.c)].n}」</b> ${u.r<2?'（★1・★2は効果が弱め）':''}<br>${skD(u.c)}<br><small>${'通常攻撃'+cdOf(u)+'回ごとに発動'}</small><br><hr><b>属性スキル「${ESK[CH[u.c].e].n}」</b>（スキルLv${u.slv|0}）<br>${ESK[CH[u.c].e].d}<br><small>役割スキルと交互に発動 ／ 属性の石で強化（効果+10%/Lv）</small><hr><b>育成</b><br>経験の書 ${(S.bk|0)}冊 <button class="btn" data-a="bk" data-i="${id}">1冊使う（Lv+1）</button><button class="btn" data-a="bkx" data-i="${id}">10冊使う</button><br>${EL[CH[u.c].e]}の石 ${((S.sk&&S.sk[CH[u.c].e])|0)}個 ${(u.slv|0)<5?`<button class="btn" data-a="ssu" data-i="${id}">スキル強化（石 ${((u.slv|0)+1)*2}個）</button>`:'<small>スキルLv MAX</small>'}<hr>${trainingCard(u)}<hr><button class="btn" data-a="pt" data-i="${id}">${inP?'編成から外す':'編成に入れる'}</button><button class="btn g" data-a="ldset" data-i="${id}">${u.uid==S.ld?'助っ人に設定中（解除）':'助っ人に設定'}</button><button class="btn g" data-a="fv" data-i="${id}">${u.fav?'♥お気に入り解除':'♡お気に入り'}</button>${inP||u.fav||u.uid==S.ld?'':`<button class="btn g" data-a="sl" data-i="${id}">売却 +${sellP(u)}</button>`}${u.fav?'<br><small>お気に入りは売却できません</small>':''}${u.uid==S.ld?'<br><small>助っ人に設定中は売却できません</small>':''}<button class="btn g" data-a="cl">閉じる</button></div>`)}
 function ask(m,a,i){ov(`<div class="card"><p>${m}</p><button class="btn" data-a="${a}" data-i="${i}">はい</button><button class="btn g" data-a="cl">いいえ</button></div>`)}
 function slotCard(){let h='<div class="card"><h3>セーブデータ</h3>';for(let i=0;i<NS;i++){const d=i==cur?S:rd(i);h+=`<div class="card" style="${i==cur?'border-color:#ffd23f':''}"><b>${d&&d.snm?esc(d.snm):'スロット'+(i+1)}</b> ${i==cur?'（使用中）':''}<br>${d?`ユニット${d.units.length}体 ／ GEM ${d.gems} ／ ${d.prog}章クリア<br><small>${d.ts?new Date(d.ts).toLocaleString():''}</small>`:'<small>空き</small>'}<br>${i==cur?'':`<button class="btn" data-a="sw" data-i="${i}">${d?'切り替え':'新規開始'}</button>`}${d?`<button class="btn g" data-a="del" data-i="${i}">${i==cur?'初期化':'削除'}</button>`:''}${d?`<button class="btn g" data-a="rnm" data-i="${i}">名前</button>`:''}</div>`}
 return h+'<button class="btn" data-a="xfer">データ移行（書き出し／読み込み）</button></div>'}
@@ -645,7 +678,7 @@ const ACH=[{id:'lc1',n:'★3以下チャレンジ全制覇',g:10,f:()=>(S.lc|0),
 {id:'s1',n:'色違いを1体入手',g:1,f:()=>dexN('s'),r:500},{id:'s2',n:'色違い図鑑 10体',g:10,f:()=>dexN('s'),r:2000},
 {id:'p1',n:'ガチャ累計100回',g:100,f:()=>stv('pl'),r:300},{id:'p2',n:'ガチャ累計500回',g:500,f:()=>stv('pl'),r:1000},
 {id:'r1',n:'★5を入手',g:1,f:()=>stv('r5'),r:200},{id:'r2',n:'★5を累計10体入手',g:10,f:()=>stv('r5'),r:1000},{id:'u1',n:'ピックアップ★5を入手',g:1,f:()=>stv('pu5'),r:300},
-{id:'c1',n:'全70章クリア',g:70,f:()=>S.prog,r:1000},{id:'c2',n:'全80章クリア',g:80,f:()=>S.prog,r:1500},{id:'c3',n:'全90章クリア',g:90,f:()=>S.prog,r:2000},{id:'t1',n:'無限の塔 10階到達',g:10,f:()=>S.tw|0,r:500},{id:'t2',n:'無限の塔 30階到達',g:30,f:()=>S.tw|0,r:2000},{id:'e1',n:'装飾品を10個入手',g:10,f:()=>stv('eqg'),r:300},{id:'w1',n:'ウェーブ累計300回クリア',g:300,f:()=>stv('wv'),r:500},{id:'w2',n:'ウェーブ累計1500回クリア',g:1500,f:()=>stv('wv'),r:1500},
+{id:'c1',n:'全70章クリア',g:70,f:()=>S.prog,r:1000},{id:'c2',n:'全80章クリア',g:80,f:()=>S.prog,r:1500},{id:'c3',n:'全90章クリア',g:90,f:()=>S.prog,r:2000},{id:'t1',n:'無限の塔 10階到達',g:10,f:()=>S.tw|0,r:500},{id:'t2',n:'無限の塔 30階到達',g:30,f:()=>S.tw|0,r:2000},{id:'e1',n:'装飾品を累計10個入手',g:10,f:()=>stv('eqg')+Array.from({length:67},(_,i)=>i).filter(i=>i<3||S.styles?.[i]).length,r:300},{id:'w1',n:'ウェーブ累計300回クリア',g:300,f:()=>stv('wv'),r:500},{id:'w2',n:'ウェーブ累計1500回クリア',g:1500,f:()=>stv('wv'),r:1500},
 {id:'l1',n:'凸5のユニットを作る',g:1,f:()=>S.units.filter(u=>u.lim>=5).length,r:300},{id:'o1',n:'ユニット50体所持',g:50,f:()=>S.units.length,r:300},{id:'v1',n:'Lv50に到達',g:50,f:()=>Math.max(1,...S.units.map(u=>u.lv)),r:500},{id:'f1',n:'フレンドを1人登録',g:1,f:()=>(S.fr||[]).length,r:200}];
 function wk(){const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)).toDateString()}
 function dm(){const t=new Date().toDateString();if(!S.dm||S.dm.d!=t)S.dm={d:t,p:{},r:{},a:0};return S.dm}
@@ -685,8 +718,8 @@ function loadPre(k){const x=prs()[k],seen={};S.party=x.p.map(id=>U(id)&&!seen[id
 let PSOPEN=false;function presetCard(){const rows=prs().map((x,k)=>`<div style="display:flex;align-items:center;gap:4px;margin-top:6px"><input data-f="pn" data-i="${k}" value="${x.n}" maxlength="8" style="width:80px;font-size:13px;padding:3px;flex:none">${x.p.map(id=>{const u=U(id);return u?`<img src="${icon(u.c,u.r,u.sh)}" style="width:20px;vertical-align:middle;flex:none">`:'<span style="display:inline-block;width:20px;text-align:center;flex:none">－</span>'}).join('')}<button class="btn g" data-a="ps" data-i="${k}" style="padding:4px 7px;font-size:13px;flex:none;white-space:nowrap">保存</button><button class="btn" data-a="pld" data-i="${k}" style="padding:4px 7px;font-size:13px;flex:none;white-space:nowrap" ${x.p.some(Boolean)?'':'disabled'}>呼出</button></div>`).join('');return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>編成プリセット</b>（5つまで）</span><button class="btn g" data-a="tgps" style="padding:2px 10px;flex:none">${PSOPEN?'▲ 閉じる':'▼ 開く'}</button></div>${PSOPEN?rows+'<div style="margin-top:6px"><small>前衛3・後衛2の並びごと保存されます</small></div>':''}</div>`}
 // ---- battle
 function pos(side,slot){return D.position(side,slot)}
-function mkU(c,r,sh,lv,lim,side,slot,mul,src){const s=stats(src||{c,r,sh,lv,lim}),p=pos(side,slot),q=src?eqx(src):{crit:0,red:0,g0:0};return{c,r,sh,lv,side,slot,hp:s.hp*mul,mhp:s.hp*mul,atk:s.atk*(mul>1?1+(mul-1)*.4:1),def:s.def,spd:s.spd,g:q.g0+Math.random()*40,sp:(lim>=4&&r>=2)?1:0,lim,an:'idle',at:0,x:p[0],y:p[1],buff:0,db:0,dead:0,el:CH[c].e,ro:roleOf(c),ph:Math.random(),slv:src?src.slv|0:0,crit:.1+q.crit,red:q.red,acc:src?uAcc(src):null,alt:0}}
-const TIER=[{n:'初級',lv:10,r:1,f:.7,eq:.3,er:[0,1],g:60,st:2,frg:0},{n:'中級',lv:24,r:2,f:1.3,eq:.5,er:[1,2],g:150,st:3,frg:1},{n:'上級',lv:38,r:3,f:1.6,eq:.6,er:[1,2],g:220,st:4,frg:2},{n:'超級',lv:58,r:4,f:2.5,eq:.7,er:[2,3],g:320,st:5,frg:2},{n:'極級',lv:88,r:4,f:3.4,eq:.8,er:[0,1],g:600,st:7,frg:3}];
+function mkU(c,r,sh,lv,lim,side,slot,mul,src){const s=stats(src||{c,r,sh,lv,lim}),p=pos(side,slot),q=src?trainingBonuses(src):{crit:0,red:0,g0:0};return{c,r,sh,lv,side,slot,hp:s.hp*mul,mhp:s.hp*mul,atk:s.atk*(mul>1?1+(mul-1)*.4:1),def:s.def,spd:s.spd,g:q.g0+Math.random()*40,sp:(lim>=4&&r>=2)?1:0,lim,an:'idle',at:0,x:p[0],y:p[1],buff:0,db:0,dead:0,el:CH[c].e,ro:roleOf(c),ph:Math.random(),slv:src?src.slv|0:0,crit:.1+q.crit,red:q.red,alt:0}}
+const TIER=[{n:'初級',lv:10,r:1,f:.7,g:60,st:2,stars:0},{n:'中級',lv:24,r:2,f:1.3,g:150,st:3,stars:1},{n:'上級',lv:38,r:3,f:1.6,g:220,st:4,stars:2},{n:'超級',lv:58,r:4,f:2.5,g:320,st:5,stars:2},{n:'極級',lv:88,r:4,f:3.4,g:600,st:7,stars:3}];
 const WDE=['all','fire','ice','thunder','heal','dark','holy'];
 const TWM={10:500,20:1000,30:1500,50:3000,75:5000,100:10000};
 const todayS=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -696,15 +729,15 @@ function startTw(){startMode('tw',0)}
 function spawnDg(w){const T=TIER[B.tier],el=WDE[new Date().getDay()],pool=CH.map((c,i)=>i).filter(i=>el=='all'||CH[i].e==el),boss=w==3,n=boss?3:Math.min(5,2+w);B.seed=(B.seed||0)+1;B.en=[];for(let k=0;k<n;k++){const c=pool[Math.floor(rnd(B.seed*77+w*13+k*7+3)*pool.length)],b=boss&&k==0;B.en.push(mkU(c,Math.min(4,T.r+(b?1:0)),false,T.lv,0,1,k,T.f*(b?1.7:1)))}}
 function spawnTw(f){const boss=f%5==0,n=boss?3:Math.min(5,2+Math.floor(f/8)),r=Math.min(4,2+Math.floor(f/15));B.ch=Math.floor((f-1)/5)%10;B.en=[];for(let k=0;k<n;k++){const c=Math.floor(rnd(f*31+k*17+5)*100),b=boss&&k==0;B.en.push(mkU(c,r,false,10+f*3,0,1,k,(1+f*.1)*(b?1.8:1)))}}
 function twClear(){const b=B;if(b.fl%5==0)D.prizes(b);const f=b.fl;S.tw=Math.max(S.tw|0,f);const td=todayS();if(!S.twd||S.twd.d!=td)S.twd={d:td,f:0};const fst=f>S.twd.f;if(fst)S.twd.f=f;let g=fst?15*f:0;S.twm=S.twm||{};if(TWM[f]&&!S.twm[f]){S.twm[f]=1;g+=TWM[f]}S.gems+=g;b.tr=(b.tr|0)+g;
-if(f%5==0){if(fst){S.ore=(S.ore|0)+3;S.frg=(S.frg|0)+(f>=50?2:1);if(Math.random()<.35)mkItem(Math.min(1,Math.floor(f/25)+(Math.random()<.5?1:0)));S.bk=(S.bk|0)+1}b.al.forEach(u=>{if(u.dead){u.dead=0;u.hp=u.mhp*.3;u.an='idle';u.at=0;u.g=0}})}
+if(f%5==0){if(fst){S.ore=(S.ore|0)+3;S.ore+=f>=50?2:1;S.bk=(S.bk|0)+1}b.al.forEach(u=>{if(u.dead){u.dead=0;u.hp=u.mhp*.3;u.an='idle';u.at=0;u.g=0}})}
 if(f%10==0&&fst){const e=Object.keys(EL)[Math.floor(Math.random()*6)];S.sk=S.sk||{};S.sk[e]=(S.sk[e]|0)+2}
 b.al.forEach(u=>{if(!u.dead)u.hp=Math.min(u.mhp,u.hp+u.mhp*.2)});b.pp.push({x:97,y:60,t:0,s:(g?f+'階クリア +'+g+' GEM':f+'階クリア'),c:'#ffd23f'});b.fl++;b.st='next';b.nt=1.2;save()}
 function winDg(){const b=B,T=TIER[b.tier],el=WDE[new Date().getDay()],e=el=='all'?Object.keys(EL)[Math.floor(Math.random()*6)]:el,hb=b.hp?30:0;if(b.hp)mis('fr');const d=dm();d.dg=d.dg||{};d.dg[b.tier]=(d.dg[b.tier]|0)+1;
-const t=T.g+hb;S.gems+=t;const ore=[2,4,6,8,12][b.tier];S.ore=(S.ore|0)+ore;const bk=b.tier==0?(Math.random()<.5?1:0):b.tier==1?1:b.tier==4?3:2;S.bk=(S.bk|0)+bk;S.frg=(S.frg|0)+T.frg;S.sk=S.sk||{};S.sk[e]=(S.sk[e]|0)+T.st;const it=[];if(Math.random()<T.eq)it.push(mkItem(Math.min(1,T.er[Math.random()<.5?0:1])));
-save();b.st='win';b.win={t,bk,ore,st:T.st,el:e,it,frg:T.frg};jin([72,76,79,84]);
+const t=T.g+hb;S.gems+=t;const ore=[2,4,6,8,12][b.tier];S.ore=(S.ore|0)+ore;const bk=b.tier==0?(Math.random()<.5?1:0):b.tier==1?1:b.tier==4?3:2;S.bk=(S.bk|0)+bk;S.stars=(S.stars??3)+T.stars;S.sk=S.sk||{};S.sk[e]=(S.sk[e]|0)+T.st;
+save();b.st='win';b.win={t,bk,ore,st:T.st,el:e};jin([72,76,79,84]);
 if(FM){FN++;FG+=t;if(dgLeft(b.tier)>0)setTimeout(()=>{if(FM&&B===b&&b.st=='win'&&tab=='adv')startDg(b.tier)},1800);else FM=0}
 b.res=winDgH();const x=$('#bres');if(x)x.innerHTML=b.res}
-function winDgH(){const b=B,w=b.win;return`<div class="card"><b>ダンジョンクリア！</b> +${w.t} GEM ／ 経験値 +${b.xp||0}<br>鉱石 +${w.ore} ／ ${EL[w.el]}の石 +${w.st}${w.bk?' ／ 経験の書 +'+w.bk:''}${w.frg?' ／ 装飾の欠片 +'+w.frg:''}${w.it.length?'<br>装飾品「'+itn(w.it[0])+'」（'+ACT[w.it[0].t]+'）を手に入れた！':''}${FM?`<br>周回 ${FN}回目 ／ 累計 +${FG} GEM<br><button class="btn" data-a="fstop">周回を止める</button>`:`<br><button class="btn" data-a="quit">戻る</button><button class="btn g" data-a="dgo" data-i="${b.tier}">もう一度</button>`}</div>`}
+function winDgH(){const b=B,w=b.win;return`<div class="card"><b>ダンジョンクリア！</b> +${w.t} GEM ／ 経験値 +${b.xp||0}<br>鉱石 +${w.ore} ／ ${EL[w.el]}の石 +${w.st}${w.bk?' ／ 経験の書 +'+w.bk:''}${FM?`<br>周回 ${FN}回目 ／ 累計 +${FG} GEM<br><button class="btn" data-a="fstop">周回を止める</button>`:`<br><button class="btn" data-a="quit">戻る</button><button class="btn g" data-a="dgo" data-i="${b.tier}">もう一度</button>`}</div>`}
 function blT(){const b=B;if(!b)return'';if(b.mode=='tw')return'無限の塔 '+b.fl+'階'+(b.fl%5==0?'（ボス）':'')+' ／ 獲得 '+(b.tr|0)+' GEM';if(b.mode=='dg'){const el=WDE[new Date().getDay()];return'曜日ダンジョン（'+(el=='all'?'全属性':EL[el])+'）'+TIER[b.tier].n+' '+Math.min(4,b.w+1)+'/4'}if(b.mode=='lc')return'★3以下チャレンジ 第'+(b.tier+1)+'戦 '+Math.min(4,b.w+1)+'/4';return'第'+(b.ch+1)+'章 '+CHN[b.ch]+' '+Math.min(6,b.w+1)+'/6'}
 const CHSO={51:48,54:29,63:38};const CHPT={70:[[14,6,0,2,48],[24,16,5,42,8],[89,96,90,2,48],[14,16,6,98,2],[84,11,95,10,13],[5,24,7,48]],71:[[84,71,85,57,13],[29,86,20,12,73],[24,71,25,27,43],[84,71,80,85,13],[24,71,25,72,13],[71,27,85,76]],72:[[84,4,0,2,3],[74,96,90,2,48],[24,16,20,42,8],[29,6,0,2,48],[84,94,90,2,3],[24,80,2,88]],73:[[4,96,20,73,86],[84,86,80,10,73],[94,6,20,73,86],[74,0,80,85,93],[4,96,20,73,86],[80,24,52,3]],74:[[94,6,16,98,42],[29,16,96,8,2],[4,6,16,98,42],[84,16,20,42,8],[74,16,96,98,2],[16,2,8,6]],75:[[29,71,37,92,24],[74,96,90,2,93],[84,6,57,67,3],[24,76,80,57,98],[29,96,0,92,93],[84,20,2,43]],76:[[74,86,80,12,73],[29,6,90,92,3],[24,86,20,10,73],[84,31,80,12,8],[74,86,20,12,73],[0,24,52,98]],77:[[84,56,31,3,90],[29,21,60,2,3],[39,91,80,28,8],[69,56,80,3,90],[74,1,66,68,92],[50,20,32,93]],78:[[94,30,10,82,62],[14,30,80,10,3],[4,30,10,22,62],[9,71,10,27,43],[94,30,10,82,62],[30,9,22,62]],79:[[89,36,60,2,48],[24,16,20,42,62],[14,16,66,62,2],[84,26,80,85,58],[89,60,20,10,48],[80,24,82,48]],80:[[59,6,0,2,48],[24,16,95,42,38],[44,96,90,2,48],[59,16,6,83,2],[84,86,5,40,13],[95,24,82,48]],81:[[84,71,55,57,13],[44,86,20,12,73],[24,71,55,27,43],[84,71,80,55,13],[24,71,55,72,13],[71,27,55,76]],82:[[84,64,0,47,3],[59,96,90,47,3],[24,34,0,47,3],[84,16,35,72,53],[59,6,90,47,3],[24,65,47,88]],83:[[99,56,27,3,0],[39,56,35,40,13],[44,21,15,32,3],[69,56,72,3,90],[59,91,81,68,47],[44,65,77,93]],84:[[64,21,50,73,86],[39,86,50,55,73],[34,81,50,73,86],[64,21,31,68,12],[34,81,50,73,86],[31,32,68,21]],85:[[64,30,40,22,62],[14,30,50,10,3],[34,30,10,82,62],[9,71,10,27,43],[64,30,10,22,62],[30,9,82,62]],86:[[89,91,81,62,47],[14,75,50,85,93],[99,56,50,10,58],[34,21,1,62,72],[89,91,81,62,32],[50,39,23,3]],87:[[69,71,85,27,43],[39,79,15,47,3],[14,75,50,25,93],[69,71,85,72,13],[39,71,50,25,13],[50,69,67,3]],88:[[14,30,50,10,93],[9,26,50,10,88],[9,61,50,27,62],[14,61,21,62,17],[14,30,50,10,3],[50,9,82,93]],89:[[89,60,50,85,48],[24,71,50,10,13],[84,46,50,42,62],[24,71,85,57,13],[19,96,50,88,26],[50,84,22,48]]};const CHF={80:1.006,81:1.028,82:1.05,83:1.073,84:1.096,85:1.12,86:1.145,87:1.19,88:1.3,89:1.45};function spawn(ch,w){spawnWave(ch,w);D.spawn()}
 function spawnWave(ch,w){B.wt=B.t;B.al.forEach(u=>u.rvd=0);if(B.mode=='dg')return spawnDg(w);if(B.mode=='fr')return spawnFr();if(B.mode=='tw')return spawnTw(B.fl);if(B.mode=='lc')return spawnLc(w);const dd=ch/3,boss=w==5,n=boss?4:Math.min(5,1+((w+1)>>1)+Math.floor(dd/4)),f=(.5+dd*.17+w*.03)*(CHF[ch]||1);B.en=[];for(let k=0;k<n;k++){const c=(CHPT[ch]&&CHPT[ch][w]&&CHPT[ch][w][k]!=null?CHPT[ch][w][k]:Math.floor(rnd(ch*100+w*10+k+1+(CHSO[ch]|0))*100)),r=Math.min(4,Math.floor(ch/10)+(boss&&k==0&&ch>=10?1:0)),b=boss&&k==0;B.en.push(mkU(c,r,false,Math.round(1+dd*4+w),0,1,k,f*(b?2.6:(boss?1.3:1))))}}
@@ -750,13 +783,13 @@ function loop(ts){D.preview(ts/1000);const dt=Math.min(.05,(ts-last)/1000||0);la
 // ---- events
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,i=t.dataset.i;UNL=1;ac();snd(440,.05);
 if(a=='tab'){tab=i;render()}else if(a=='uiv'){uiV()}else if(a=='uith'){setUI(i)}else if(a=='login'){S.gems+=300;mis('lg');S.login=new Date().toDateString();save();render()}
-else if(a=='sw'){save();cur=+i;const d=rd(cur);if(d){S=d;if(S.tut===undefined)S.tut=99}else fresh();B=null;sel=null;save();render();if(TT){tslV();titleM()}}
+else if(a=='sw'){save();cur=+i;const d=rd(cur);if(d){S=d;migrateWardrobe();if(S.tut===undefined)S.tut=99}else fresh();B=null;sel=null;save();render();if(TT){tslV();titleM()}}
 else if(a=='del')ask(+i==cur?'このスロットを初期化しますか？':'スロット'+(+i+1)+'を削除しますか？','del2',i)
 else if(a=='del2'){ST.removeItem('dc1_s'+i);if(+i==cur){fresh();B=null;save()}cl();render();if(TT){tslV();titleM()}}
 else if(a=='xfer')xferV();
 else if(a=='xf')saveFile(); else if(a=='xfc')xfCode(); else if(a=='xfcp')xfCopy(); else if(a=='xic')xfImp();
 
-else if(a=='imp2'){save();cur=PI.i;S=PI.d;B=null;sel=null;try{fixEq();fixXp();fixDg()}catch(e){}save();cl();render()}
+else if(a=='imp2'){save();cur=PI.i;S=PI.d;B=null;sel=null;try{migrateWardrobe();fixXp();fixDg()}catch(e){}save();cl();render()}
 else if(a=='ttap'){TT=2;titleM();bgm()}
 else if(a=='tgo'){TT=0;$('#title').style.display='none';render()}
 else if(a=='tsl')tslV();
@@ -767,7 +800,7 @@ else if(a=='tn'){if(S.tut>=TUT.length-1){S.tut=99;if(!S.tutr){S.tutr=1;S.gems+=1
 else if(a=='ts'){S.tut=99;save();render()}
 else if(a=='tr'){S.tut=0;tab='home';save();render()}
 else if(a=='fv'){const u=U(+i);if(u){u.fav=!u.fav;save();render();unitV(u.uid)}}else if(a=='ldset'){const u=U(+i);if(u){S.ld=S.ld==u.uid?0:u.uid;save();try{frReg()}catch(e){}unitV(u.uid)}}
-else if(a=='sl'){const u=U(+i);if(u&&!S.party.includes(u.uid)&&!u.fav)ask(CH[u.c].n+'（'+RN[u.r]+(u.sh?'・色違い':'')+'）を売却します。+'+sellP(u)+' GEM。よろしいですか？','sl2',i)}
+else if(a=='sl'){const u=U(+i);if(u&&!S.party.includes(u.uid)&&!u.fav)ask(CH[u.c].n+'（'+RN[u.r]+(u.sh?'・色違い':'')+'）を売却します。+'+sellP(u)+' GEM。'+(u.training?.some(Boolean)?'このキャラの強化分も失われます。':'')+'よろしいですか？','sl2',i)}
 else if(a=='sl2'){const u=U(+i);if(u&&!S.party.includes(u.uid)&&!u.fav){mis('sell');S.gems+=sellP(u);S.units=S.units.filter(x=>x!==u);save()}cl();render()}
 else if(a=='sb'){const c=cand(+i);if(c.length)ask(RN[+i]+'以下の通常版 '+c.length+'体を売却します。+'+c.reduce((a,u)=>a+sellP(u),0)+' GEM。よろしいですか？','sb2',i)}
 else if(a=='sb2'){const c=cand(+i);mis('sell');S.gems+=c.reduce((a,u)=>a+sellP(u),0);S.units=S.units.filter(u=>!c.includes(u));save();cl();render()}
@@ -787,7 +820,7 @@ else if(a=='nm'){me().n=esc($('#nm').value)||'プレイヤー';save();frdV()}
 else if(a=='fcp'){const x=$('#fo');x.select();let ok=0;try{ok=document.execCommand('copy')}catch(e){}if(!ok&&navigator.clipboard)navigator.clipboard.writeText(x.value).then(()=>$('#fm').textContent=' コピーしました',()=>{});else $('#fm').textContent=ok?' コピーしました':' 選択しました。長押しでコピーしてください'}
 else if(a=='fadd'){try{const f=fparse($('#fi').value);if(f.id==me().id)throw 1;S.fr=S.fr||[];const k=S.fr.findIndex(x=>x.id==f.id);if(k>=0)S.fr[k]=f;else if(S.fr.length>=20){$('#fe').textContent='フレンドは20人までです';return}else S.fr.push(f);save();frdV()}catch(e){$('#fe').textContent='追加できません（コードが違うか、自分のコードです）'}}
 else if(a=='fdel'){const df=S.fr[+i];S.fr.splice(+i,1);if(df){S.fdel=S.fdel||[];if(S.fdel.indexOf(df.id)<0)S.fdel.push(df.id);if(FRAPI)fetch(FRAPI+'/unadd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({i:me().id,t:df.id})}).catch(()=>{})}if(S.hp&&!S.fr.some(x=>x.id==S.hp))S.hp='';save();frdV()}
-else if(a=='dgo'){cl();FM=0;startDg(+i)}else if(a=='lco'){cl();FM=0;startLc(+i)}else if(a=='dgf'){cl();if(dgLeft(+i)>0){FM=1;FN=0;FG=0;startDg(+i)}}else if(a=='twgo'){cl();FM=0;startTw()}else if(a=='crf'){craftV(+i)}else if(a=='crm'){const st=(+i/10)|0,sl=+i%10,cost=st==3?8:25;if((S.frg|0)>=cost){S.frg-=cost;mkItem(st-1,sl);save();craftV(st)}}else if(a=='bk'){bkUse(+i,1)}else if(a=='bkx'){bkUse(+i,10)}else if(a=='ssu'){ssuUse(+i)}else if(a=='eqo'){eqV((+i/10)|0,+i%10)}else if(a=='eqa'){eqAuto()}else if(a=='gnx'){if(GA){if(GA.ph=='show'){if(GA.n==1)gaEnd();else gaNext()}else gaSkip()}}else if(a=='gre')doPull(+i);else if(a=='gauto')gaAutoStart();else if(a=='gastop'){if(GAUTO)GAUTO.stop=true}else if(a=='gall')gaEnd();else if(a=='eqs'){eqSet(+i)}else if(a=='equ'){eqOff()}else if(a=='itv'){itV(+i)}else if(a=='itb'){eqV(EQCTX.uid,EQCTX.slot)}else if(a=='equb'){unitV(EQCTX.uid)}else if(a=='enh'){itEnh()}else if(a=='rfn'){itRef()}else if(a=='sal'){itSal()}else if(a=='esl'){itSell()}else if(a=='farm'){cl();FM=1;FN=0;FG=0;startB(+i)}
+else if(a=='dgo'){cl();FM=0;startDg(+i)}else if(a=='lco'){cl();FM=0;startLc(+i)}else if(a=='dgf'){cl();if(dgLeft(+i)>0){FM=1;FN=0;FG=0;startDg(+i)}}else if(a=='twgo'){cl();FM=0;startTw()}else if(a=='train'){train(+i)}else if(a=='bk'){bkUse(+i,1)}else if(a=='bkx'){bkUse(+i,10)}else if(a=='ssu'){ssuUse(+i)}else if(a=='gnx'){if(GA){if(GA.ph=='show'){if(GA.n==1)gaEnd();else gaNext()}else gaSkip()}}else if(a=='gre')doPull(+i);else if(a=='gauto')gaAutoStart();else if(a=='gastop'){if(GAUTO)GAUTO.stop=true}else if(a=='gall')gaEnd();else if(a=='farm'){cl();FM=1;FN=0;FG=0;startB(+i)}
 else if(a=='fstop'){FM=0;if(B&&B.st=='win'){B.res=(B.mode=="dg"?winDgH():winH())+(B.summary||"");const e=$('#bres');if(e)e.innerHTML=B.res}}
 else if(a=='as'){S.as=S.as?0:1;save();render()}
 else if(a=='pt'){const id=+i;let p=[0,1,2,3,4].map(k=>S.party[k]||null);if(p.includes(id))p=p.map(x=>x==id?null:x);else{const e=p.indexOf(null);p[e<0?4:e]=id}S.party=p;save();cl();render()}
@@ -923,7 +956,7 @@ function scene(g,b,t,front){
 
 const btn=(n,a,i='',on=false,disabled=false)=>'<button class="dbtn '+(on?'on':'')+'" data-d="'+a+'" data-v="'+i+'" '+(disabled?'disabled':'')+'>'+n+'</button>';
 function position(side,k){let x=k<3?80:31,y=[107,157,207,117,167,217][k];return [side?W-x:x,y]}
-function view(){return '<div class="dbar"><b id="bl"></b>'+btn('×'+B.spd,'speed')+btn('撤退','exit')+'</div><div class="arena"><canvas id="cv" width="260" height="240"></canvas><canvas id="bt" width="780" height="720"></canvas></div><div id="pads" class="dpad"></div><div id="bres">'+(B.res||'')+'</div><div class="dbar">'+btn(B.hold?'温存中':'スキル自動','hold','',B.hold)+btn(['演出 標準','演出 短縮','演出 最小'][S.fxMode||0],'fx')+btn('戦況','stats')+'</div><div class="dhint">金色になった味方をタップで発動。温存中は手動で発動。'+(B.mode=='ch'&&B.ch==0&&!S.prog?'<br>初回応援　ボス戦前に全員のHPを50%回復し、敵の攻撃を35%軽減。':B.mode=='fr'?'<br>模擬戦は従来装備のみ。おとも・シリーズ・連携はお休み。':'')+'<br>▲ 有利　▼ 不利　30秒後から双方の攻撃が強化</div>'}
+function view(){return '<div class="dbar"><b id="bl"></b>'+btn('×'+B.spd,'speed')+btn('撤退','exit')+'</div><div class="arena"><canvas id="cv" width="260" height="240"></canvas><canvas id="bt" width="780" height="720"></canvas></div><div id="pads" class="dpad"></div><div id="bres">'+(B.res||'')+'</div><div class="dbar">'+btn(B.hold?'温存中':'スキル自動','hold','',B.hold)+btn(['演出 標準','演出 短縮','演出 最小'][S.fxMode||0],'fx')+btn('戦況','stats')+'</div><div class="dhint">金色になった味方をタップで発動。温存中は手動で発動。'+(B.mode=='ch'&&B.ch==0&&!S.prog?'<br>初回応援　ボス戦前に全員のHPを50%回復し、敵の攻撃を35%軽減。':B.mode=='fr'?'<br>模擬戦はキャラ自身の能力で対戦。おとも・シリーズ・連携はお休み。':'')+'<br>▲ 有利　▼ 不利　30秒後から双方の攻撃が強化</div>'}
 function bind(){
  const pad=$('#pads');
  pad.innerHTML=[0,1,2,3,4].map(k=>{let u=B.al.find(a=>a.slot===k);return u?'<button data-d="skill" data-v="'+k+'"><img src="'+icon(u.c,u.r,u.sh)+'"><span></span><i></i></button>':'<div></div>'}).join('');
@@ -1169,11 +1202,11 @@ function ornament(g,id,t,moving=false){
  else{ring(g,12,17,10,2,c);for(let j=0;j<5;j++){let x=12+9*cos(a+j*1.257),y=17+2*sin(a+j*1.257);rect(g,x,y,2,1,l);if(s==1||s==9)accSpark(g,R(x),R(y),l);else if(s==7)dot(g,x,y-1,c);else line(g,x,y,12,17,l)}}
 }
 function dress(g,u,col,k,t){
- let ids=u.style||[],acc=u.acc;
+ let ids=u.style||[];
  for(let i of [5,1])if(ids[i]>=0)ornament(g,ids[i],t,u.an=='atk');
- if(acc&&!(ids[5]>=0))drawAccFeet(g,acc,0,0);
+
  spr(g,u.c,u.r,u.sh,col,0,0,k,false);
- if(acc)drawAccTop(g,[ids[0]>=0?-1:acc[0],ids[4]>=0?-1:acc[1],-1],0,0,t);
+
  for(let i of [2,3,0,4])if(ids[i]>=0){
   if(i==3){
    g.save();g.translate(16,14);g.rotate(u.an=='atk'?sin(u.at*6.28)*1.14:u.an=='cast'?-.52:.08*sin(3*t));g.translate(-16,-14);
@@ -1183,7 +1216,7 @@ function dress(g,u,col,k,t){
 }
 function portrait(g,u,x,y,col,t,flip=false,style=fit(u,true)){
  g.save();g.translate(x+(flip?24:0),y);if(flip)g.scale(-1,1);
- dress(g,{...u,style,acc:uAcc(u)},col,0,t);g.restore()
+ dress(g,{...u,style},col,0,t);g.restore()
 }
 let images={};
 function thumb(id){
@@ -1205,9 +1238,9 @@ function wardrobe(uid,part=0,looks=0,test=null){
  html+='<b>'+CH[u.c].n+' ／ '+name+'</b>　'+(looks?'外見のみ':id>=0?bonusText[part]:'未装備')+'<br>';
  if(id>=0)html+='<small>'+sets[set][0]+'（装備中 '+a[set]+'点）　2点 '+sets[set][3]+' ／ 3点 '+sets[set][4]+'</small><br>';
  html+='<div class="dbar">'+(id<0?'':owned(id)?btn(looks?'着せ替える':'装備する','wear',id,true):id<60?btn('星片 1で解放','unlock',id,true,!shards()):'<small>'+bosses[id-60][0]+'を撃破</small>')+btn('外す','wear',-1)+(looks?btn('装備に戻す','wear',-2):'')+'</div>';
- html+='<div class="dhint">星片 '+shards()+'　冒険・ダンジョン等の勝利で＋1。解放した品は全員で使えます。変更は次の出撃から。装備変更でその部位の見た目も更新します。</div><div class="dgrid">';
+ html+='<div class="dhint">星片 '+shards()+'　冒険の勝利で＋1、曜日ダンジョンで＋1〜4。解放した品は全員で使えます。変更は次の出撃から。装備変更でその部位の見た目も更新します。</div><div class="dgrid">';
  for(let j=part;j<67;j++)if(slotOf(j)==part)html+='<button class="dentry '+(j==id?'on':'')+'" data-d="try" data-v="'+j+'">'+thumb(j)+(owned(j)?'':'◇ ')+item(j)+'</button>';
- panel('星の仕立て屋',html+'</div><div class="drow">従来の装飾品はキャラ詳細から強化できます。外見が重なる場合も従来の能力は有効です。</div>')
+ panel('星の仕立て屋',html+'</div><div class="drow">同じシリーズを2点・3点装備すると追加効果が発動します。見た目は自由に組み合わせられます。</div>')
 }
 const shards=()=>Math.max(0,(S.stars??3)|0);
 function preview(t){
@@ -1218,7 +1251,7 @@ function preview(t){
 }
 function styleIcon(u){
  if(!u.gear&&!u.look)return null;
- let key='hero'+[u.c,u.r,+u.sh,...fit(u,true),...(uAcc(u)||[])].join();
+ let key='hero'+[u.c,u.r,+u.sh,...fit(u,true)].join();
  if(images[key])return images[key];
  let c=canvas(28,26);portrait(c.getContext('2d'),u,2,5,0,1);return images[key]=c.toDataURL()
 }
@@ -1523,7 +1556,7 @@ function petPage(){
 function prizes(b){
  if(!b.boss||b.mode=='fr'||b.boss.paid)return;
  b.boss.paid=true;
- let id=b.boss.mon+60,earned=['星片＋1'];
+ let id=b.boss.mon+60,earned=['星片＋'+(1+(b.mode=='dg'?TIER[b.tier].stars:0))];
  S.stars=shards()+1;
  if(!owned(id)){unlock(id);earned.push('限定「'+item(id)+'」')}
  if(b.pet!=null){
@@ -1570,7 +1603,6 @@ function book(k=0){
  h+='</div></div>'
  }
  h+='<h3>限定装飾品</h3>'+relic.map((n,i)=>(owned(60+i)?'◆ ':'◇ ')+n+'（'+sets[relSet[i]][0]+'）').join('<br>');
- h+='<h3>従来の装飾品 ・ 現在の所持状況</h3>'+ACN.map((a,t)=>a.map((n,r)=>((S.eq||[]).some(z=>z.t==t&&z.r==r)?'◆ ':'◇ ')+n).join(' ／ ')).join('<br>')
  }else{
  h+='<p>各守護者に初めて勝利すると、限定装飾品が手に入ります。赤い予告の間に守りを固めましょう。</p>';
  bosses.forEach(([n,m,d],i)=>{let c=canvas(54,46);monster(c.getContext('2d'),{x:27,y:43,mon:i,intro:0,phase:1},2);
